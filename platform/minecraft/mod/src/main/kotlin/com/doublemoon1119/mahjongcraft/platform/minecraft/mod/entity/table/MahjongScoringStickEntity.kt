@@ -107,7 +107,7 @@ class MahjongScoringStickEntity(
     }
 
     /** 點棒扁平輕薄，不提供物理阻擋，僅供視線選取。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 點棒不參與一般 entity 推擠。 */
     override fun isPushable(): Boolean = false
@@ -124,7 +124,7 @@ class MahjongScoringStickEntity(
      * @param player 進行互動的玩家。
      * @param hand 玩家使用的手。
      */
-    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+    override fun interactWith(player: Player, hand: InteractionHand): InteractionResult {
         if (managedByGame) return InteractionResult.PASS
         if (level().isClientSide) return InteractionResult.SUCCESS
         denomination = denomination.next()
@@ -140,7 +140,7 @@ class MahjongScoringStickEntity(
         if (managedByGame) return false
         val player = attacker as? Player ?: return false
         if (!level().isClientSide) {
-            if (!player.abilities.instabuild) spawnAtLocation(asItemStack())
+            if (!player.abilities.instabuild) dropItem(asItemStack())
             playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f)
             discard()
         }

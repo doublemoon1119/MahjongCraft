@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -393,7 +394,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         val level = server.overworld()
         val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
             val position = Vec3.atCenterOf(stepTable.position)
-            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            placeAt(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = LEFTOVER_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + STRETCHED_TICKS)
             bindPresentation(key)
         }

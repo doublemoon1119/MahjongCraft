@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.table
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
@@ -51,9 +52,6 @@ class ExampleHandRevealChipEntity(
         super.tick()
     }
 
-    /** 晶片不阻擋其他實體。 */
-    override fun canBeCollidedWith(): Boolean = false
-
     /** 晶片不參與實體推擠。 */
     override fun isPushable(): Boolean = false
 
@@ -61,7 +59,7 @@ class ExampleHandRevealChipEntity(
     override fun isPickable(): Boolean = false
 
     /** 保存桌面同步所需的管理身分：所屬桌子與場次、桌面物件 ID 與建立它的規則。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeData(nbt: CompoundTag) {
         managedTableId?.let { nbt.putString(NBT_KEY_TABLE_ID, it.toString()) }
         managedMatchId?.let { nbt.putString(NBT_KEY_MATCH_ID, it.toString()) }
         nbt.putString(NBT_KEY_PLACEMENT_ID, placementId)
@@ -69,11 +67,11 @@ class ExampleHandRevealChipEntity(
     }
 
     /** 還原桌面同步所需的管理身分。欄位缺少或 ID 無效時留空，擁有者判斷會移除它。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        managedTableId = Uuid.parseOrNull(nbt.getString(NBT_KEY_TABLE_ID))
-        managedMatchId = Uuid.parseOrNull(nbt.getString(NBT_KEY_MATCH_ID))
-        placementId = nbt.getString(NBT_KEY_PLACEMENT_ID)
-        tablePropRuleModuleId = nbt.getString(NBT_KEY_RULE_MODULE_ID)
+    override fun readData(nbt: CompoundTag) {
+        managedTableId = Uuid.parseOrNull(nbt.readString(NBT_KEY_TABLE_ID))
+        managedMatchId = Uuid.parseOrNull(nbt.readString(NBT_KEY_MATCH_ID))
+        placementId = nbt.readString(NBT_KEY_PLACEMENT_ID)
+        tablePropRuleModuleId = nbt.readString(NBT_KEY_RULE_MODULE_ID)
     }
 
     private companion object {

@@ -81,10 +81,10 @@ dependencies {
     testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
     testImplementation(project(":mahjong-flow:mahjong-flow-testing"))
     // 內建規則這個版本格式的進度，讓資源測試看得到完整的進度。
-    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.21.1"))
-    testImplementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.21.1"))
-    testImplementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.21.1"))
-    testImplementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-v1.21.1"))
-    testImplementation(project(":mahjong-rules:hongkong:mahjong-rules-hongkong-minecraft-v1.21.1"))
+    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.21.1-v26.1.2"))
+    testImplementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.21.1-v26.1.2"))
+    testImplementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.21.1-v26.1.2"))
+    testImplementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-v1.21.1-v26.1.2"))
+    testImplementation(project(":mahjong-rules:hongkong:mahjong-rules-hongkong-minecraft-v1.21.1-v26.1.2"))
     testImplementation(project(":mahjong-format:mahjong-format-testing"))
 }

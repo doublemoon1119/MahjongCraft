@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
@@ -77,10 +78,10 @@ internal class RestartableMarqueeButtonWidget private constructor(
                 context.drawDarkButton(button = this, alpha = alpha)
             } else {
                 try {
-                    message = Component.empty()
+                    setMessage(Component.empty())
                     super.renderContents(context, mouseX, mouseY, delta)
                 } finally {
-                    message = originalMessage
+                    setMessage(originalMessage)
                 }
             }
         }
@@ -124,13 +125,13 @@ internal class RestartableMarqueeButtonWidget private constructor(
         )
     }
 
-    override fun clicked(mouseX: Double, mouseY: Double): Boolean = clickClip?.invoke(mouseX, mouseY) != false && super.clicked(mouseX, mouseY)
+    override fun acceptsPointer(mouseX: Double, mouseY: Double): Boolean = clickClip?.invoke(mouseX, mouseY) != false
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button != SECONDARY_MOUSE_BUTTON || !pressesOnSecondaryClick) return super.mouseClicked(mouseX, mouseY, button)
-        if (!active || !visible || !clicked(mouseX, mouseY)) return false
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button != SECONDARY_MOUSE_BUTTON || !pressesOnSecondaryClick) return super.mouseButtonPressed(mouseX, mouseY, button)
+        if (!isMouseOver(mouseX, mouseY) || !acceptsPointer(mouseX, mouseY)) return false
         playDownSound(Minecraft.getInstance().soundManager)
-        CycleButtonInput.duringSecondaryClick { onPress() }
+        CycleButtonInput.duringSecondaryClick { pressNow() }
         return true
     }
 

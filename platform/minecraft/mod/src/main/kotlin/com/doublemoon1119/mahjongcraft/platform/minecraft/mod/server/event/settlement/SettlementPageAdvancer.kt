@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
@@ -44,14 +46,14 @@ class SettlementPageAdvancer(
      */
     fun confirm(player: ServerPlayer, confirmation: SettlementPageConfirmationDto) {
         val panelId = parseCanonicalUuidOrNull(confirmation.panelId) ?: return
-        val panel = player.serverLevel().getEntity(panelId.toJavaUuid()) as? PagedSettlementPanel ?: return
+        val panel = player.serverWorld.getEntity(panelId.toJavaUuid()) as? PagedSettlementPanel ?: return
         val tableId = panel.managedTableId ?: return
         val playerId = player.uuid.toKotlinUuid()
         if (playerId !in humansOf(tableId)) return
-        if (ticksUntilFadeOut(player.serverLevel(), panel, confirmation.page) == null) return
-        forgetFinished(player.server)
+        if (ticksUntilFadeOut(player.serverWorld, panel, confirmation.page) == null) return
+        forgetFinished(player.gameServer)
         confirmations.confirm(tableId, panelId, confirmation.page, playerId)
-        turnIfComplete(player.serverLevel(), tableId, panel, confirmation.page)
+        turnIfComplete(player.serverWorld, tableId, panel, confirmation.page)
     }
 
     /**

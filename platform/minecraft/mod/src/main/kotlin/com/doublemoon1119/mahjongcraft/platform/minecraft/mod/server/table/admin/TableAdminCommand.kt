@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.forCurrentConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
@@ -150,7 +151,7 @@ class TableAdminCommand(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal("table")
-                                .requires { source -> source.hasPermission(ADMIN_PERMISSION_LEVEL) }
+                                .requires { source -> source.hasOperatorLevel(ADMIN_PERMISSION_LEVEL) }
                                 .then(literal("list").executes { context -> commands.execute(context.source) { it.list(context.source) } })
                                 .then(
                                     literal("abort")

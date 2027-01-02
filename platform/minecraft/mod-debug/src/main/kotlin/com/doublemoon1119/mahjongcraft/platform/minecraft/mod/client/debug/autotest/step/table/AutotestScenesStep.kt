@@ -30,6 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlementScreenshots
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.chatScreenWith
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.interactWith
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -38,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameActio
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
@@ -137,7 +138,7 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("The local player has a drawn tile", drawn != null) || game == null || drawn == null) return
         val tile = currentMatchTiles(context.client, tableId)[drawn.id]
         if (!context.check("The drawn tile is on the client", tile != null) || tile == null) return
-        context.client.gameMode?.interact(player, tile, InteractionHand.MAIN_HAND)
+        interactWith(context.client, player, tile)
         val discarded = context.waitUntil {
             services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.discardPile?.entries?.lastOrNull()?.tile?.id == drawn.id
         }
@@ -219,7 +220,7 @@ internal object AutotestScenesStep : AutotestStep {
         val coordinator = GlobalContext.get().get<ClientAutomaticControlUpdateCoordinator>()
         val controlId = BuiltInAutomaticControlIds.AUTO_WIN
         val initial = controlId in coordinator.snapshot()?.enabledControlIds.orEmpty()
-        client.setScreen(ChatScreen(""))
+        client.setScreen(chatScreenWith(""))
         if (!check("The chat screen opens", waitUntil { client.screen is ChatScreen })) return false
         try {
             listOf(!initial, initial).forEachIndexed { index, expected ->

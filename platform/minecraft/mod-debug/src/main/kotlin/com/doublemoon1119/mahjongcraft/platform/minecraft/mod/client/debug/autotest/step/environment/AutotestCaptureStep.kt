@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestBlankOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestFrameCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestSolidScreen
@@ -13,12 +12,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.BlankOverlay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.pixelAbgr
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.reallocateMainTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.CameraType
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.phys.Vec3
@@ -111,7 +112,7 @@ internal object AutotestCaptureStep : AutotestStep {
         if (!context.check("A frame that drew screen B is skipped until A is drawn", waited.skipCount > 0 && waitedPixel?.isRed() == true, "skipped ${waited.skipKinds}, centre $waitedPixel")) return false
 
         client.setScreen(a)
-        AutotestFrameCapture.armHook(FrameHookPoint.AFTER_WORLD_DRAW) { client.setScreen(AutotestSolidScreen(RED)) }
+        AutotestFrameCapture.armHook(FrameHookPoint.BEFORE_SCREEN_DRAW) { client.setScreen(AutotestSolidScreen(RED)) }
         val replaced = context.awaitFrame("screen A replaced before it is drawn", screenRequest(a))
         replaced.outcome.release()
         client.setScreen(null)
@@ -149,7 +150,7 @@ internal object AutotestCaptureStep : AutotestStep {
         if (!context.check("A frame drawn from the requested camera is captured even if the camera changes after the world is drawn", rightFirst.first.isWallRed(), rightFirst.second)) return false
 
         useStand()
-        AutotestFrameCapture.armHook(FrameHookPoint.AFTER_WORLD_DRAW) { client.setOverlay(AutotestBlankOverlay()) }
+        AutotestFrameCapture.armHook(FrameHookPoint.BEFORE_SCREEN_DRAW) { client.setOverlay(BlankOverlay()) }
         AutotestFrameCapture.armHook(FrameHookPoint.AFTER_RENDER) { client.setOverlay(null) }
         val overlay = context.awaitFrame("the wall after a frame with a loading overlay", cameraRequest(stand))
         val overlayPixel = overlay.outcome.centre()
@@ -167,8 +168,7 @@ internal object AutotestCaptureStep : AutotestStep {
     private suspend fun reallocationCase(context: AutotestContext): Boolean {
         val client = context.client
         AutotestFrameCapture.armHook(FrameHookPoint.AFTER_RENDER) {
-            val target = client.mainRenderTarget
-            target.resize(target.width, target.height, Minecraft.ON_OSX)
+            reallocateMainTarget(client)
         }
         val rebuilt = context.awaitFrame("a frame whose render target is rebuilt", FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = ScreenExpectation.Unspecified, camera = null))
         rebuilt.outcome.release()
@@ -288,8 +288,8 @@ internal object AutotestCaptureStep : AutotestStep {
              * @return 影像的中央與左下角標記位置的像素。
              */
             fun of(image: NativeImage) = Pixels(
-                centre = Rgb.of(image.getPixelRGBA(image.width / 2, image.height / 2)),
-                marker = Rgb.of(image.getPixelRGBA(MARKER_INSET, image.height - 1 - MARKER_INSET)),
+                centre = Rgb.of(image.pixelAbgr(image.width / 2, image.height / 2)),
+                marker = Rgb.of(image.pixelAbgr(MARKER_INSET, image.height - 1 - MARKER_INSET)),
             )
         }
     }

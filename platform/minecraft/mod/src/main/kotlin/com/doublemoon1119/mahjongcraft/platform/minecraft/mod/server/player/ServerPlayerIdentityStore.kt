@@ -1,9 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongPlayerIdentitySavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.cachedPlayerName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.computeSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.prepareSavedDataFile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.worldSavedData
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.level.storage.LevelResource
+import java.io.IOException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -16,12 +22,22 @@ import kotlin.uuid.toKotlinUuid
 class ServerPlayerIdentityStore(
     private val serverHolder: ServerHolder,
 ) {
+    /** 記錄無法準備名稱索引檔案的情況。 */
+    private val logger = mahjongCraftLogger(ServerPlayerIdentityStore::class)
+
     /** 供非伺服器執行緒讀取的最後已知名稱快照。 */
     @Volatile
     private var cachedNames: Map<Uuid, String> = emptyMap()
 
     /** 載入目前伺服器存檔的名稱快照。必須在伺服器主執行緒呼叫。 */
     fun refresh() {
+        serverHolder.current()?.let { server ->
+            try {
+                prepareSavedDataFile(worldDirectory = server.getWorldPath(LevelResource.ROOT), key = MahjongPlayerIdentitySavedData.STORAGE_KEY)
+            } catch (exception: IOException) {
+                logger.warn("The saved player names could not be prepared; names are collected again", exception)
+            }
+        }
         cachedNames = state()?.snapshot().orEmpty().mapKeys { it.key.toKotlinUuid() }
     }
 
@@ -60,7 +76,7 @@ class ServerPlayerIdentityStore(
             }
         }
         nameOf(playerId)?.let { return it }
-        val cached = serverHolder.current()?.profileCache?.get(playerId.toJavaUuid())?.orElse(null)?.name
+        val cached = serverHolder.current()?.cachedPlayerName(playerId.toJavaUuid())
         if (!cached.isNullOrBlank()) remember(playerId, cached)
         return cached
     }
@@ -95,7 +111,7 @@ class ServerPlayerIdentityStore(
     }
 
     /** 取得目前伺服器 overworld 的持久化名稱索引。必須在伺服器主執行緒呼叫。 */
-    private fun state(): MahjongPlayerIdentitySavedData? = serverHolder.current()?.overworld()?.dataStorage?.computeSavedData(
+    private fun state(): MahjongPlayerIdentitySavedData? = serverHolder.current()?.worldSavedData?.computeSavedData(
         key = MahjongPlayerIdentitySavedData.STORAGE_KEY,
         decode = MahjongPlayerIdentitySavedData::fromNbt,
         create = MahjongPlayerIdentitySavedData::create,

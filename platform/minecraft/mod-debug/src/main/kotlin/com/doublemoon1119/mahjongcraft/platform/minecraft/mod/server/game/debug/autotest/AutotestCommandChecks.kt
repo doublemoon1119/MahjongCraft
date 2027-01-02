@@ -6,21 +6,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.completionCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.newCommandSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import com.mojang.brigadier.arguments.StringArgumentType
 import kotlinx.coroutines.future.asDeferred
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.phys.Vec2
-import net.minecraft.world.phys.Vec3
 import java.util.Optional
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
@@ -199,17 +198,7 @@ internal class AutotestCommandChecks(
          * @param permission 權限等級。
          * @return 指令來源。
          */
-        fun stack(permission: Int): CommandSourceStack = CommandSourceStack(
-            this,
-            Vec3.ZERO,
-            Vec2.ZERO,
-            server.overworld(),
-            permission,
-            SOURCE_NAME,
-            Component.literal(SOURCE_NAME),
-            server,
-            null,
-        )
+        fun stack(permission: Int): CommandSourceStack = newCommandSource(source = this, level = server.overworld(), operatorLevel = permission, name = SOURCE_NAME)
     }
 
     private companion object {
@@ -234,7 +223,7 @@ internal class AutotestCommandChecks(
         }
 
         /** @return 訊息各段滑鼠提示中直接寫出的文字。 */
-        fun Component.hoverLiterals(): List<String> = nodes().mapNotNull { it.style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT) }.flatMap { it.literals() }
+        fun Component.hoverLiterals(): List<String> = nodes().mapNotNull { it.style.hoverEvent?.shownText }.flatMap { it.literals() }
 
         /** @return 訊息中有任何一段帶滑鼠提示時為 true。 */
         fun Component.hasHover(): Boolean = nodes().any { it.style.hoverEvent != null }

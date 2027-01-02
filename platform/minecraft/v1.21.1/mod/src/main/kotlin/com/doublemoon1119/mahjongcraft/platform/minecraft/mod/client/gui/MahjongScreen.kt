@@ -142,8 +142,15 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      */
     override fun resize(client: Minecraft, width: Int, height: Int) {
         endPointerDrags()
-        super.resize(client, width, height)
+        aroundResize { super.resize(client, width, height) }
     }
+
+    /**
+     * 執行視窗大小改變時的重建。要在重建前後保留狀態的畫面覆寫這個方法。
+     *
+     * @param rebuild 依新的尺寸重建畫面，必須呼叫一次。
+     */
+    protected open fun aroundResize(rebuild: () -> Unit) = rebuild()
 
     /** 結束進行中的拖曳，例如捲軸或場景的拖曳。預設沒有拖曳可結束，有拖曳狀態的畫面覆寫這個方法。 */
     protected open fun endPointerDrags() = Unit

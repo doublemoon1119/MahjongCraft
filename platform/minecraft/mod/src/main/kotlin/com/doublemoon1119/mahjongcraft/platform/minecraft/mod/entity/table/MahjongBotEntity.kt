@@ -84,7 +84,7 @@ class MahjongBotEntity(
     fun swingProgress(tickDelta: Float): Float = ((tickCount - swingAge + tickDelta) / MahjongBotArmAnimation.DURATION_TICKS).coerceIn(0f, 1f)
 
     /** 不接受傷害，不讓攻擊改變角色接管或權威對局。 */
-    override fun hurt(source: DamageSource, amount: Float): Boolean = false
+    override fun takeDamage(source: DamageSource, amount: Float): Boolean = false
 
     /** 可被滑鼠射線命中，供座位物品互動使用。受擊仍不造成傷害。 */
     override fun isPickable(): Boolean = true
@@ -93,7 +93,7 @@ class MahjongBotEntity(
     override fun isPushable(): Boolean = false
 
     /** 保留身體碰撞供安全席位查詢辨識。 */
-    override fun canBeCollidedWith(): Boolean = true
+    override fun blocksEntities(): Boolean = true
 
     /** 角色由牌局恢復，不保存自訂世界狀態。 */
     override fun writeSavedData(nbt: CompoundTag) = Unit

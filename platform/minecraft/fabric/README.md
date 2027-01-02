@@ -4,7 +4,7 @@
 
 This folder holds the Fabric adapter code and tests that are the same for every supported Minecraft version.
 It is not a Gradle project: each version's Fabric module, such as [Minecraft 1.20.1
-Fabric](../v1.20.1/fabric/README.md) and [Minecraft 1.21.1 Fabric](../v1.21.1/fabric/README.md), compiles it
+Fabric](../v1.20.1/fabric/README.md) and [Minecraft 26.1.2 Fabric](../v26.1.2/fabric/README.md), compiles it
 together with its own sources. The code uses the `com.doublemoon1119.mahjongcraft.platform.fabric` package.
 
 ## Responsibilities

@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCu
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureSpace
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.keyId
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import net.minecraft.core.BlockPos
@@ -26,7 +28,7 @@ internal object ExampleActorReturnToSeat {
      */
     fun tryReturn(actor: ExampleActorEntity, request: SeatRequest) {
         val world = actor.level() as? ServerLevel ?: return
-        if (!actor.control.isActive || !actor.isAlive || actor.isPassenger || world.dimension().location().toString() != request.dimensionId) return
+        if (!actor.control.isActive || !actor.isAlive || actor.isPassenger || world.dimension().keyId.toString() != request.dimensionId) return
         val seat = request.seat
         if (!isNear(
                 x = actor.x,
@@ -108,17 +110,17 @@ internal object ExampleActorReturnToSeat {
                 ).any { !it.isEmpty }
             },
             move = {
-                actor.moveTo(
-                    seat.x,
-                    seat.y,
-                    seat.z,
-                    seat.yaw,
-                    actor.xRot,
+                actor.placeAt(
+                    x = seat.x,
+                    y = seat.y,
+                    z = seat.z,
+                    yRot = seat.yaw,
+                    xRot = actor.xRot,
                 )
                 actor.yHeadRot = seat.yaw
                 actor.yBodyRot = seat.yaw
                 actor.setDeltaMovement(Vec3.ZERO)
-                actor.fallDistance = 0f
+                actor.resetFallDistance()
             },
         )
     }

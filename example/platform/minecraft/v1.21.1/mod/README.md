@@ -4,14 +4,12 @@ This library compiles the [shared Minecraft example](../../mod/README.md) agains
 with the example's own 1.21.1 adapters and the files each Minecraft version keeps its own copy of. Its Gradle
 project path is `:example-minecraft_v1.21.1_mod`.
 
-- The `vanilla` package holds the example's 1.21.1 adapters: `resourceId`, `copyBlockProperties`,
-  `hasCustomName` and the base classes for blocks, entities, block entities and tooltip items that the shared
-  code extends. The block base classes supply the block codec 1.21 requires.
-- The test `vanilla` package holds `testPackResources`, which builds a resource pack with this version's
-  constructor for the shared tests.
+- The `vanilla` package holds the example's 1.21.1 adapters: `resourceId` and the base classes for blocks,
+  entities, block entities and tooltip items that the shared code extends. The block base classes supply the block codec 1.21 requires.
 - `ExampleEntityTypes` and `ExampleBlockEntityTypes` create the entity types and the table block entity type
   with the 1.21.1 constructors.
-- The blocks' loot tables live here, in the 1.21 `loot_table` folder, because data pack files change their
+- What is the same for Minecraft 1.21.1 and 26.1.2 is in the neighboring `mod-v1.21.1-v26.1.2` folder: the blocks' loot
+  tables, `copyBlockProperties`, `hasCustomName` and the test function `testPackResources`. Data pack files change their
   format and folder names between Minecraft versions; models, textures and translations stay in the
   [Minecraft common](../../common/README.md) module.
 

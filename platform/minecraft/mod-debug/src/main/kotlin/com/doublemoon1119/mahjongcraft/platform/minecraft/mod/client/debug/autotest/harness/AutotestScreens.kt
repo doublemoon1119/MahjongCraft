@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.client.gui.components.events.ContainerEventHandler
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -25,7 +26,7 @@ internal suspend fun AutotestContext.waitForScreen(className: String): Boolean =
  */
 internal fun AutotestContext.pressButton(key: String): Boolean {
     val button = screenButtons().firstOrNull { it.active && it.message.usesKey(key) } ?: return false
-    button.onPress()
+    button.pressNow()
     return true
 }
 
@@ -37,7 +38,7 @@ internal fun AutotestContext.pressButton(key: String): Boolean {
  */
 internal fun AutotestContext.pressButtonShowing(text: String): Boolean {
     val button = screenButtons().firstOrNull { it.active && it.message.string == text } ?: return false
-    button.onPress()
+    button.pressNow()
     return true
 }
 

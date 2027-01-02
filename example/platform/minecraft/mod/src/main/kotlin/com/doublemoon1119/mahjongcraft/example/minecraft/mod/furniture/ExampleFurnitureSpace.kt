@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.blockYLimit
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.isSolidObstacle
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.lowestBlockY
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -16,7 +19,7 @@ internal object ExampleFurnitureSpace {
      * @return 可安全執行碰撞查詢時為 true。
      */
     fun isLoaded(world: ServerLevel, box: AABB): Boolean {
-        if (box.minY < world.minBuildHeight || box.maxY >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(box)) return false
+        if (box.minY < world.lowestBlockY || box.maxY >= world.blockYLimit || !world.worldBorder.isWithinBounds(box)) return false
         val minimum = BlockPos.containing(box.minX - 1.0, box.minY, box.minZ - 1.0)
         val maximum = BlockPos.containing(box.maxX + 1.0, box.maxY, box.maxZ + 1.0)
         for (chunkX in (minimum.x shr 4)..(maximum.x shr 4)) {
@@ -42,6 +45,6 @@ internal object ExampleFurnitureSpace {
             it !== ignoredSeat &&
                 !it.isRemoved &&
                 !it.isSpectator &&
-                (it is LivingEntity || it is ExampleCushionEntity || it.canBeCollidedWith())
+                (it is LivingEntity || it is ExampleCushionEntity || it.isSolidObstacle)
         }.isEmpty()
 }

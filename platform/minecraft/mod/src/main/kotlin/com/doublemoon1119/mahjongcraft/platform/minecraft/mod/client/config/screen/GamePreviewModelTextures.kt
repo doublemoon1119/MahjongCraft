@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.MODEL_ATLASES
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.missingTextureImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite
 import net.minecraft.client.renderer.texture.TextureAtlas
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import net.minecraft.server.packs.resources.Resource
-import net.minecraft.world.inventory.InventoryMenu
 import java.io.IOException
 
 /**
@@ -37,14 +37,17 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
      * @param images 圖片檔案的位置與內容。
      */
     private fun addModelImages(images: Map<Identifier, Resource>) {
-        val atlas = Minecraft.getInstance().textureManager.getTexture(InventoryMenu.BLOCK_ATLAS) as TextureAtlas
+        val atlases = MODEL_ATLASES.map { Minecraft.getInstance().textureManager.getTexture(it) as TextureAtlas }
         val sprites = mutableMapOf<TextureAtlasSprite, NativeImage>()
         try {
             images.forEach { (file, resource) ->
-                val sprite = sprite(atlas, file) ?: return@forEach
+                val sprite = atlases.firstNotNullOfOrNull { sprite(it, file) } ?: return@forEach
                 sprites[sprite] = read(file, resource, ::firstFrame)
             }
-            if (sprites.isNotEmpty()) replacements.put(atlas, sprites)
+            atlases.forEach { atlas ->
+                val contained = sprites.filterKeys { it.atlasLocation() == atlas.location() }
+                if (contained.isNotEmpty()) replacements.put(atlas, contained)
+            }
         } finally {
             sprites.values.forEach(NativeImage::close)
         }
@@ -66,16 +69,8 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
         convert(resource, resource.open().use(NativeImage::read))
     } catch (e: IOException) {
         logger.warn("Could not read {} from {} for the theme preview", file, resource.sourcePackId(), e)
-        missingImage()
+        missingTextureImage()
     }
-
-    /**
-     * 複製遊戲在圖片損壞時顯示的紫黑格。
-     *
-     * @return 新的圖片，由呼叫端關閉。
-     */
-    private fun missingImage(): NativeImage = checkNotNull(MissingTextureAtlasSprite.getTexture().pixels) { "The missing texture has no pixels" }
-        .let { it.scaled(width = it.width, height = it.height) }
 
     /**
      * 從動畫圖片取出套用後先看到的一格。只有畫在模型上的圖片會播放動畫。

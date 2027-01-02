@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
  * - 內建桌與範例平桌各做一次。舊桌先放下並登記；新桌放在東邊兩格、沿用同一個 ID，蓋過舊桌東側一排格子後登記（最後登記的為準）。
  * - 以非玩家的方式拆掉舊桌西側的一格：舊桌其餘的格子都被拆掉，新桌拆之前完整、之後每一格不變，位置索引仍是新桌登記時的同一個項目。
  * - 權威狀態與呈現不受影響由單元測試涵蓋，這裡只看方塊與位置索引。
- * - 最後拆掉新桌，不留給之後的步驟。
+ * - 最後以 `/setblock` 取代新桌的控制方塊，整張桌子都被拆掉，不留給之後的步驟。
  */
 internal object AutotestTableOverlapStep : AutotestStep {
     override val id: String = "table-overlap"
@@ -64,8 +64,9 @@ internal object AutotestTableOverlapStep : AutotestStep {
             )
         }
         val passed = context.check("Removing the old $name keeps every cell and the location of the new one", result.all { it }, "new table complete, new cells kept, location, old cells removed: $result")
-        context.onServer { server -> server.overworld().setBlock(newController, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL) }
-        return passed
+        if (!context.runCheckedCommand("setblock ${newController.x} ${newController.y} ${newController.z} minecraft:air")) return false
+        val remaining = context.onServer { server -> cells(newController).filterNot { pos -> server.overworld().getBlockState(pos).isAir } }
+        return context.check("Replacing the controller of the $name by command removes the whole table", remaining.isEmpty(), "remaining cells: $remaining") && passed
     }
 
     /**

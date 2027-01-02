@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.worldCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
@@ -143,7 +144,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             tableId = entity.managedTableId,
             bounds = SettlementPanelPlacement.Bounds(halfWidth = sharedPanelHalfWidth, top = PANEL_TOP - raise, bottom = sharedPanelBottom - raise),
         )
-        val aim = SettlementPanelGaze.aim(camera = entityRenderDispatcher.camera, tableId = entity.managedTableId, placement = placement, raise = raise)
+        val aim = SettlementPanelGaze.aim(camera = entityRenderDispatcher.worldCamera, tableId = entity.managedTableId, placement = placement, raise = raise)
         val frame = rankingPage.update(
             entity = entity,
             panel = rankingPanel,

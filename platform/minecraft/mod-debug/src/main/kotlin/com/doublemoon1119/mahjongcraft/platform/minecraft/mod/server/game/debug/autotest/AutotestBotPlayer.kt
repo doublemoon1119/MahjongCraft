@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.answ
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.disconnectPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.newServerPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.placeNewPlayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import com.mojang.authlib.GameProfile
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelOutboundHandlerAdapter
@@ -105,7 +106,7 @@ internal object AutotestBotPlayer {
      * @param server 要清理的伺服器。
      */
     fun forget(server: MinecraftServer) {
-        synchronized(connections) { connections.keys.removeIf { listener -> listener.player.server === server } }
+        synchronized(connections) { connections.keys.removeIf { listener -> listener.player.gameServer === server } }
     }
 
     /** 機器人離線時寫進伺服器紀錄的原因。 */

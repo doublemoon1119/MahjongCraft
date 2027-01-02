@@ -16,6 +16,7 @@ dependencyResolutionManagement {
         create("mc") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/versions.toml"))) }
         create("mc1201") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/v1.20.1/versions.toml"))) }
         create("mc1211") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/v1.21.1/versions.toml"))) }
+        create("mc2612") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/v26.1.2/versions.toml"))) }
     }
 }
 

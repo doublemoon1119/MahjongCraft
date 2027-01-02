@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.STILL_WORLD_COMMANDS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.commandFeedbackCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.timeOfDay
 
 /** 建立並進入測試世界。其他步驟都在這個世界中執行，因此一律執行。 */
 internal object AutotestEnterWorldStep : AutotestStep {
@@ -15,17 +18,7 @@ internal object AutotestEnterWorldStep : AutotestStep {
     private const val FIXED_TIME = 6000L
 
     /** 進入世界後設定測試環境的指令。 */
-    private val SETUP_COMMANDS = listOf(
-        "gamerule sendCommandFeedback false",
-        "gamerule announceAdvancements false",
-        "gamerule doDaylightCycle false",
-        "gamerule doWeatherCycle false",
-        "gamerule doMobSpawning false",
-        "gamerule randomTickSpeed 0",
-        "gamerule doFireTick false",
-        "time set $FIXED_TIME",
-        "weather clear",
-    )
+    private val SETUP_COMMANDS = listOf(commandFeedbackCommand(shown = false)) + STILL_WORLD_COMMANDS + listOf("time set $FIXED_TIME", "weather clear")
 
     override suspend fun run(context: AutotestContext) {
         val client = context.client
@@ -35,7 +28,7 @@ internal object AutotestEnterWorldStep : AutotestStep {
         // 聊天訊息遮住畫面。
         if (!SETUP_COMMANDS.all { context.runCheckedCommand(it) }) return
         val level = checkNotNull(client.level)
-        val synced = context.waitUntil { level.dayTime == FIXED_TIME && !level.isRaining }
+        val synced = context.waitUntil { level.timeOfDay == FIXED_TIME && !level.isRaining }
         if (!context.check("The client shows the fixed time and clear weather", synced)) return
         context.screenshot("entered")
     }

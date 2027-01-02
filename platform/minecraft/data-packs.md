@@ -20,9 +20,9 @@ Minecraft versions; the triggers are the same.
 | Minecraft | Folder | Icon |
 | --- | --- | --- |
 | 1.20.1 | `advancements` | `"icon": { "item": "minecraft:lantern" }` |
-| 1.21.1 | `advancement` | `"icon": { "id": "minecraft:lantern" }` |
+| 1.21.1 and 26.1.2 | `advancement` | `"icon": { "id": "minecraft:lantern" }` |
 
-A complete file for Minecraft 1.21.1, granted after 50 wins with ippatsu:
+A complete file for Minecraft 1.21.1 and 26.1.2, granted after 50 wins with ippatsu:
 
 ```json
 {

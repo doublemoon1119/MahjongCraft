@@ -24,3 +24,13 @@ fun readCompressedNbtFile(file: Path): CompoundTag = NbtIo.readCompressed(file, 
  * @return 區塊半徑。
  */
 fun spawnChunkRadius(server: MinecraftServer): Int = server.gameRules.getInt(GameRules.RULE_SPAWN_CHUNK_RADIUS)
+
+/**
+ * 讓 [spawnChunkRadius] 範圍的區塊持續載入，下次開服時也在開服前載入。
+ *
+ * 這個版本的原版本來就是這樣，不需要做任何事。
+ *
+ * @param server 目前伺服器。
+ */
+@Suppress("UnusedParameter") // 與其他版本的同名函式保持相同參數。
+fun keepSpawnChunksLoaded(server: MinecraftServer) = Unit

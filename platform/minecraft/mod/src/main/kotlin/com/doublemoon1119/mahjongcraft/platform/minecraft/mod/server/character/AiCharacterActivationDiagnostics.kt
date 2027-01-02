@@ -3,6 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatCollisionScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockYLimit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.isSolidObstacle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.lowestBlockY
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
@@ -52,8 +55,8 @@ internal object AiCharacterActivationDiagnostics {
                 probe.maxY,
                 probe.maxZ + 1.0,
             )
-            val probeLoaded = minimum.y >= world.minBuildHeight &&
-                maximum.y < world.maxBuildHeight &&
+            val probeLoaded = minimum.y >= world.lowestBlockY &&
+                maximum.y < world.blockYLimit &&
                 ((minimum.x shr 4)..(maximum.x shr 4)).all { x ->
                     ((minimum.z shr 4)..(maximum.z shr 4)).all { z -> world.chunkSource.hasChunk(x, z) }
                 }
@@ -90,7 +93,7 @@ internal object AiCharacterActivationDiagnostics {
             )
             val entities = world.getEntities(rider, probe)
             val samples = entities.take(MAX_SAMPLES).map { other ->
-                "type=${BuiltInRegistries.ENTITY_TYPE.getKey(other.type)} uuid=${other.uuid} pos=${other.position()} box=${other.boundingBox} standingOverlap=${other.boundingBox.intersects(body)} invisible=${other.isInvisible} living=${other is LivingEntity} collidable=${other.canBeCollidedWith()} removed=${other.isRemoved} spectator=${other.isSpectator} ignoredBySeatMove=${SeatCollisionScope.ignores(rider, other)} passengerCount=${other.passengers.size} passengers=${other.passengers.take(MAX_SAMPLES).map { it.uuid }}"
+                "type=${BuiltInRegistries.ENTITY_TYPE.getKey(other.type)} uuid=${other.uuid} pos=${other.position()} box=${other.boundingBox} standingOverlap=${other.boundingBox.intersects(body)} invisible=${other.isInvisible} living=${other is LivingEntity} collidable=${other.isSolidObstacle} removed=${other.isRemoved} spectator=${other.isSpectator} ignoredBySeatMove=${SeatCollisionScope.ignores(rider, other)} passengerCount=${other.passengers.size} passengers=${other.passengers.take(MAX_SAMPLES).map { it.uuid }}"
             }
             val blocks = BlockPos.betweenClosed(
                 BlockPos.containing(

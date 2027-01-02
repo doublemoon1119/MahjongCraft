@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.TridentModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTil
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
-import net.minecraft.client.model.TridentModel
 import org.joml.Matrix4f
 import kotlin.math.PI
 import kotlin.math.abs

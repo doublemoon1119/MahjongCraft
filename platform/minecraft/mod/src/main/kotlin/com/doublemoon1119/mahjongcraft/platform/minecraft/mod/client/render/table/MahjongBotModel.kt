@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.Worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.missingResourceModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
@@ -13,9 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
-import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import kotlin.math.PI
 import kotlin.math.sin
@@ -203,12 +202,15 @@ object MahjongBotModel {
         matrices.mulPose(Axis.XP.rotationDegrees(angle))
         matrices.scaleKeepingNormals(dimensions.width, dimensions.length, dimensions.depth)
         matrices.translate(-0.5, -1.0, -0.5)
-        val client = Minecraft.getInstance()
-        val model = ClientModels.find(LIMB_MODEL_ID) ?: client.modelManager.missingModel
+        val model = ClientModels.find(LIMB_MODEL_ID) ?: missingResourceModel
+        if (model == null) {
+            matrices.popPose()
+            return
+        }
         if (alpha < 1f) {
-            canvas.scaled(opacity = alpha).bakedModel(model, WorldLayers.itemEntityTranslucentCull(InventoryMenu.BLOCK_ATLAS), light, OverlayTexture.NO_OVERLAY, matrices)
+            canvas.scaled(opacity = alpha).bakedModel(model, light, OverlayTexture.NO_OVERLAY, matrices, WorldLayers::itemEntityTranslucentCull)
         } else {
-            canvas.bakedModel(model, WorldLayers.entityCutout(InventoryMenu.BLOCK_ATLAS), light, OverlayTexture.NO_OVERLAY, matrices)
+            canvas.bakedModel(model, light, OverlayTexture.NO_OVERLAY, matrices, WorldLayers::entityCutout)
         }
         matrices.popPose()
     }

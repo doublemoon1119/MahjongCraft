@@ -31,6 +31,7 @@ object ExampleFurnitureEntities {
             id = resourceId(ExampleFurnitureIds.CHAIR_SEAT),
             factory = {
                 ExampleEntityTypes.create(
+                    id = resourceId(ExampleFurnitureIds.CHAIR_SEAT),
                     factory = ::ExampleChairSeatEntity,
                     width = 0.25f,
                     height = 0.25f,
@@ -46,6 +47,7 @@ object ExampleFurnitureEntities {
             id = resourceId(ExampleFurnitureIds.CUSHION),
             factory = {
                 ExampleEntityTypes.create(
+                    id = resourceId(ExampleFurnitureIds.CUSHION),
                     factory = ::ExampleCushionEntity,
                     width = 0.75f,
                     height = 0.2f,

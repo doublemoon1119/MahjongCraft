@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -29,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFac
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
 
@@ -122,7 +122,7 @@ class MahjongTileFaceRenderer(
             val matrix = pose.pose()
             fun vertex(x: Float, y: Float, u: Float, v: Float) {
                 buffer.addVertex(matrix, x, y, z).setColor(255, 255, 255, opacity).setUv(u, v)
-                    .setLight(LightTexture.FULL_BRIGHT).finishVertex()
+                    .setLight(FULL_BRIGHT_LIGHT).finishVertex()
             }
             vertex(left, top, preview.u0, preview.v0)
             vertex(right, top, preview.u1, preview.v0)
@@ -272,7 +272,7 @@ class MahjongTileFaceRenderer(
             y = 0f,
             matrices = matrices,
             canvas = canvas,
-            light = LightTexture.FULL_BRIGHT,
+            light = FULL_BRIGHT_LIGHT,
             alpha = alpha,
         )
         matrices.popPose()
@@ -345,7 +345,7 @@ class MahjongTileFaceRenderer(
                 y = 0f,
                 matrices = matrices,
                 canvas = canvas,
-                light = LightTexture.FULL_BRIGHT,
+                light = FULL_BRIGHT_LIGHT,
             )
         }
     }

@@ -5,8 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.craftingRecipes
 import net.minecraft.client.Minecraft
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.crafting.Ingredient
-import net.minecraft.world.item.crafting.ShapedRecipe
 
 /**
  * 一個合成配方在 3×3 材料格中的擺法。
@@ -28,17 +26,16 @@ internal object GuideRecipes {
      */
     fun find(client: Minecraft): List<GuideRecipe> {
         val world = client.level ?: return emptyList()
-        val registries = world.registryAccess()
         return craftingRecipes(world)
-            .mapNotNull { (id, recipe) ->
-                val output = recipe.getResultItem(registries)
+            .mapNotNull { recipe ->
+                val output = recipe.output
                 val order = when {
                     output.`is`(ModItemTags.MAHJONG_TABLES) -> TABLE_ORDER
                     output.`is`(ModItemTags.MAHJONG_STOOLS) -> STOOL_ORDER
                     else -> return@mapNotNull null
                 }
-                val width = (recipe as? ShapedRecipe)?.width ?: GuideRecipeLayout.GRID_SIZE
-                Triple(order, id.toString(), GuideRecipe(slots = gridSlots(recipe.ingredients, width), output = output.copy()))
+                val width = recipe.width ?: GuideRecipeLayout.GRID_SIZE
+                Triple(order, recipe.id.toString(), GuideRecipe(slots = gridSlots(recipe.ingredients, width), output = output.copy()))
             }
             .sortedByGuideOrder()
     }
@@ -57,17 +54,17 @@ internal object GuideRecipes {
     /**
      * 把配方材料放進 3×3 材料格。有形配方依寬度換行，無形配方由左到右依序放。
      *
-     * @param ingredients 配方材料。
+     * @param ingredients 各材料的可用物品。
      * @param width 一列的材料數。
      * @return 九個材料格的可用材料。
      */
-    private fun gridSlots(ingredients: List<Ingredient>, width: Int): List<List<ItemStack>> {
+    private fun gridSlots(ingredients: List<List<ItemStack>>, width: Int): List<List<ItemStack>> {
         val slots = MutableList(GuideRecipeLayout.GRID_SIZE * GuideRecipeLayout.GRID_SIZE) { emptyList<ItemStack>() }
         ingredients.forEachIndexed { index, ingredient ->
             val row = index / width
             val column = index % width
             if (row < GuideRecipeLayout.GRID_SIZE && column < GuideRecipeLayout.GRID_SIZE) {
-                slots[row * GuideRecipeLayout.GRID_SIZE + column] = ingredient.items.filterNot(ItemStack::isEmpty)
+                slots[row * GuideRecipeLayout.GRID_SIZE + column] = ingredient
             }
         }
         return slots

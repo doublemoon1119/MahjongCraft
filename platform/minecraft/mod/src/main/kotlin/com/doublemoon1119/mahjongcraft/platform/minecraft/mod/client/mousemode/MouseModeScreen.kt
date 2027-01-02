@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorX
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isControlHeld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.keyboardKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
@@ -72,14 +74,14 @@ internal class MouseModeScreen(
         releaseWithoutFocus()
         // 從客戶端設定返回時，滑鼠模式可能已經結束。
         if (!controller.isActive) {
-            minecraft?.setScreen(null)
+            gameClient?.setScreen(null)
             return
         }
         updateActions()
     }
 
     /** 是否以 F1 隱藏介面，與原版共用同一個開關。隱藏時看不見的按鈕與資訊框也不能點。 */
-    private val hidesInterface: Boolean get() = minecraft?.options?.hideGui == true
+    private val hidesInterface: Boolean get() = gameClient?.options?.hideGui == true
 
     /** 還按著、放開之前只作用一次的按鍵。按住時系統會重複送出按鍵。 */
     private val heldKeys = mutableSetOf<Int>()
@@ -137,7 +139,7 @@ internal class MouseModeScreen(
 
     /** 視窗失去焦點時不再處理按住的東西，回來後放開也不會打出牌。 */
     private fun releaseWithoutFocus() {
-        if (minecraft?.isWindowActive != false) return
+        if (gameClient?.isWindowActive != false) return
         endPointerDrags()
         heldKeys.clear()
     }
@@ -221,7 +223,7 @@ internal class MouseModeScreen(
         renderWidgets(context, mouseX, mouseY, delta)
         if (!hidesInterface) controller.notice.render(context, bottom = noticeBottom())
         if (tooltip != null && pointsAtTable(mouseX.toDouble(), mouseY.toDouble())) {
-            context.renderTooltip(font, Tooltip.splitTooltip(minecraft ?: return, tooltip), mouseX, mouseY)
+            context.renderTooltip(font, Tooltip.splitTooltip(gameClient ?: return, tooltip), mouseX, mouseY)
         }
     }
 
@@ -261,7 +263,7 @@ internal class MouseModeScreen(
     /** 游標指著哪一個動作的按鈕。沒有時為 null。 */
     val pointedAction: PlayerDecisionActionDto?
         get() {
-            val client = minecraft ?: return null
+            val client = gameClient ?: return null
             // 切到別的視窗後游標已經不在按鈕上。
             if (!client.isWindowActive || editor.isActive || hidesInterface || controller.isSpectating || pointsAtSettings(client.guiCursorX, client.guiCursorY)) return null
             return actions.actionAt(client.guiCursorX, client.guiCursorY)
@@ -279,7 +281,7 @@ internal class MouseModeScreen(
         get() = info.visibility.toFloat()
 
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        val client = minecraft ?: return false
+        val client = gameClient ?: return false
         val options = client.options
         return when {
             controller.toggleKey.matchesKey(keyCode, scanCode) -> {
@@ -298,7 +300,7 @@ internal class MouseModeScreen(
             options.keyChat.matchesKey(keyCode, scanCode) || options.keyCommand.matchesKey(keyCode, scanCode) -> {
                 // 交給原版在這個 tick 開啟聊天畫面，聊天停用時的提示也由原版處理。
                 client.setScreen(null)
-                KeyMapping.click(InputConstants.getKey(keyCode, scanCode))
+                KeyMapping.click(keyboardKey(keyCode, scanCode))
                 true
             }
 
@@ -323,11 +325,11 @@ internal class MouseModeScreen(
     }
 
     /** 編輯畫面配置時沒有作用的按鍵。 */
-    private fun blockedWhileEditing(): List<KeyMapping> = listOfNotNull(controller.settingsKey, minecraft?.options?.keyChat, minecraft?.options?.keyCommand)
+    private fun blockedWhileEditing(): List<KeyMapping> = listOfNotNull(controller.settingsKey, gameClient?.options?.keyChat, gameClient?.options?.keyCommand)
 
     override fun keyboardKeyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         heldKeys -= keyCode
-        val playerList = minecraft?.options?.keyPlayerList
+        val playerList = gameClient?.options?.keyPlayerList
         if (playerList?.matchesKey(keyCode, scanCode) == true) playerList.isDown = false
         return super.keyboardKeyReleased(keyCode, scanCode, modifiers)
     }
@@ -343,7 +345,7 @@ internal class MouseModeScreen(
      * 按下滑鼠。設定、桌面中央的面板與旁觀時換方向馬上作用，牌、操作按鈕與結算面板等放開時才作用，見 [mouseButtonReleased]。
      */
     override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val client = minecraft
+        val client = gameClient
         // 拖曳中按到別的按鍵時沒有作用，拖曳繼續。
         if (held?.let { it.button != button && (it is HeldPress.Arranging || it is HeldPress.Orbiting) } == true) return true
         dropHeld()
@@ -446,7 +448,7 @@ internal class MouseModeScreen(
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         when {
             pointsAtSettings(mouseX, mouseY) -> settings.mouseScrolled(amount)
-            hasControlDown() -> controller.tiltBy(amount)
+            isControlHeld() -> controller.tiltBy(amount)
             else -> controller.zoomBy(amount)
         }
         return true
@@ -467,7 +469,7 @@ internal class MouseModeScreen(
      */
     override fun mouseMoved(mouseX: Double, mouseY: Double) {
         super.mouseMoved(mouseX, mouseY)
-        val client = minecraft ?: return
+        val client = gameClient ?: return
         val press = held ?: return
         if (press is HeldPress.Orbiting) {
             controller.orbitBy(right = mouseX - press.mouseX, down = mouseY - press.mouseY)
@@ -488,7 +490,7 @@ internal class MouseModeScreen(
             settings.endDrag()
             editor.endDrag()
         }
-        val client = minecraft
+        val client = gameClient
         held?.takeIf { it.button == button }?.let { press ->
             held = null
             if (client != null) release(client, mouseX, mouseY, press)
@@ -519,7 +521,7 @@ internal class MouseModeScreen(
     override fun removed() {
         controller.keepZoom()
         endPointerDrags()
-        minecraft?.options?.keyPlayerList?.isDown = false
+        gameClient?.options?.keyPlayerList?.isDown = false
     }
 
     override fun isPauseScreen(): Boolean = false

@@ -148,7 +148,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         }
         serverAutotest?.attachWorld(runtime, assembly)
         startupFault?.attachWorld(runtime)
-        upgrade?.attachWorld(runtime)
+        upgrade?.attachWorld(runtime, debug.historyGeneration)
         AutotestWorldOpenings.opened(runtime)
     }
 }

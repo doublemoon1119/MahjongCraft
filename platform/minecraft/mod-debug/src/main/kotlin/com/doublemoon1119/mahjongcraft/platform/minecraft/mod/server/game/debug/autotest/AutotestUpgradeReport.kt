@@ -31,6 +31,8 @@ internal data class AutotestUpgradeReport(
  * @property chest 箱子的位置與內容。
  * @property botName 背包放了物品的機器人名稱。
  * @property inventory 機器人背包的內容。
+ * @property archive 打完的一場牌譜。
+ * @property statistics 機器人的對局數據，以文字記下全部欄位。
  */
 @Serializable
 internal data class AutotestUpgradeWorld(
@@ -39,7 +41,18 @@ internal data class AutotestUpgradeWorld(
     val chest: AutotestUpgradeChest,
     val botName: String,
     val inventory: List<AutotestUpgradeItem>,
+    val archive: AutotestUpgradeArchive,
+    val statistics: String,
 )
+
+/**
+ * 已封存的一場牌譜。
+ *
+ * @property matchId 對局識別碼。
+ * @property replayBytes 保存的牌譜大小。
+ */
+@Serializable
+internal data class AutotestUpgradeArchive(val matchId: String, val replayBytes: Long)
 
 /**
  * 放了麻將物品的箱子。

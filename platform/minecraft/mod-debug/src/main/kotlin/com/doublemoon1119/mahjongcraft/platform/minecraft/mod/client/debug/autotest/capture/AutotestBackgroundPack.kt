@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
-import net.minecraft.SharedConstants
-import net.minecraft.server.packs.PackType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.resourcePackFormatFields
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -55,8 +54,7 @@ internal object AutotestBackgroundPack {
     fun write(packs: Path) {
         val root = packs.resolve(FOLDER)
         val textures = Files.createDirectories(root.resolve("assets/mahjongcraft/textures/gui/background"))
-        val format = SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES)
-        Files.writeString(root.resolve("pack.mcmeta"), """{"pack":{"pack_format":$format,"description":"MahjongCraft autotest backgrounds"}}""")
+        Files.writeString(root.resolve("pack.mcmeta"), """{"pack":{$resourcePackFormatFields,"description":"MahjongCraft autotest backgrounds"}}""")
         InterfaceBackground.entries.forEach { background ->
             val file = textures.resolve("${background.fileName}.png")
             ImageIO.write(image(background), "png", file.toFile())

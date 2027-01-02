@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharac
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleEntityTypes
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.itemProperties
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
 import net.minecraft.server.level.ServerLevel
@@ -44,19 +45,19 @@ object ExampleActors {
         registrar.register(
             registry = Registries.ENTITY_TYPE,
             id = resourceId(ExampleCharacterIds.ACTOR),
-            factory = { actorEntityType(saveable = true) },
+            factory = { actorEntityType(id = ExampleCharacterIds.ACTOR, saveable = true) },
             onRegistered = { actorType = it },
         )
         registrar.register(
             registry = Registries.ENTITY_TYPE,
             id = resourceId(ExampleCharacterIds.OWNED_ACTOR),
-            factory = { actorEntityType(saveable = false) },
+            factory = { actorEntityType(id = ExampleCharacterIds.OWNED_ACTOR, saveable = false) },
             onRegistered = { proxyType = it },
         )
         registrar.register(
             registry = Registries.ITEM,
             id = resourceId(ExampleCharacterIds.ACTOR),
-            factory = { ExampleActorItem(Item.Properties().stacksTo(16)) },
+            factory = { ExampleActorItem(itemProperties(resourceId(ExampleCharacterIds.ACTOR)).stacksTo(16)) },
             onRegistered = { item = it },
         )
     }
@@ -90,10 +91,12 @@ object ExampleActors {
     /**
      * 建立人偶的實體類型。
      *
+     * @param id 實體的登記 ID。
      * @param saveable 是否隨世界保存。角色框架管理的暫態代理不保存。
      * @return 尚未登記的實體類型。
      */
-    private fun actorEntityType(saveable: Boolean): EntityType<ExampleActorEntity> = ExampleEntityTypes.create(
+    private fun actorEntityType(id: String, saveable: Boolean): EntityType<ExampleActorEntity> = ExampleEntityTypes.create(
+        id = resourceId(id),
         factory = ::ExampleActorEntity,
         width = 0.5f,
         height = 1.975f,

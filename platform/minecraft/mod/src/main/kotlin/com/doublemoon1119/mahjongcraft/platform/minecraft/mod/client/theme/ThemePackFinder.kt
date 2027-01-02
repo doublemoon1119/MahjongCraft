@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.google.gson.JsonObject
-import net.minecraft.server.packs.metadata.MetadataSectionSerializer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.JsonMetadataSection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readSection
 import net.minecraft.server.packs.repository.Pack
 import java.io.IOException
 
@@ -41,16 +41,14 @@ class ThemePackFinder {
      * @return 有標記時為 true。
      */
     private fun isTheme(pack: Pack): Boolean = try {
-        pack.open().use { it.getMetadataSection(ThemeSection) != null }
+        pack.open().use { it.readSection(THEME_SECTION) != null }
     } catch (exception: IOException) {
         if (reported.add(pack.id to exception.message)) logger.warn("Resource pack {} is not listed as a theme: {}", pack.id, exception.message)
         false
     }
 
-    /** `pack.mcmeta` 中的主題標記。 */
-    private object ThemeSection : MetadataSectionSerializer<Unit> {
-        override fun getMetadataSectionName(): String = "mahjongcraft_theme"
-
-        override fun fromJson(json: JsonObject) = Unit
+    private companion object {
+        /** `pack.mcmeta` 中的主題標記。 */
+        val THEME_SECTION = JsonMetadataSection(name = "mahjongcraft_theme", read = { })
     }
 }

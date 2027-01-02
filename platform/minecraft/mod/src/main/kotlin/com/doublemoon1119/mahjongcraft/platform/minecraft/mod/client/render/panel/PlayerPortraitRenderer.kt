@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -37,7 +38,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.isKnownTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.entity.player.PlayerModelPart
 import kotlin.math.roundToInt
@@ -393,9 +393,9 @@ class PlayerPortraitRenderer internal constructor(
             fun vertex(px: Float, py: Float, u: Float, v: Float) {
                 val vertex = buffer.addVertex(matrix, px, py, z).setColor(255, 255, 255, a).setUv(u, v)
                 if (usesEntityLayer) {
-                    vertex.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0f, 0f, 1f).finishVertex()
+                    vertex.setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT_LIGHT).setNormal(0f, 0f, 1f).finishVertex()
                 } else {
-                    vertex.setLight(LightTexture.FULL_BRIGHT).finishVertex()
+                    vertex.setLight(FULL_BRIGHT_LIGHT).finishVertex()
                 }
             }
             vertex(x, y, u0, v0)

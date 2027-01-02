@@ -94,20 +94,6 @@ class MahjongTableBlock(
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getFluidState(state: BlockState): FluidState = state.waterloggedFluidState()
 
-    /** 含水時排程水流更新，讓周圍的水照常流動。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun updateShape(
-        state: BlockState,
-        direction: Direction,
-        neighborState: BlockState,
-        world: LevelAccessor,
-        pos: BlockPos,
-        neighborPos: BlockPos,
-    ): BlockState {
-        state.scheduleWaterTickIfWaterlogged(world, pos)
-        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
-    }
-
     /**
      * 僅在 18 個目標位置皆可替換、且都沒有實體佔用其碰撞範圍時允許放置 controller。
      *
@@ -162,17 +148,7 @@ class MahjongTableBlock(
     }
 
     /** 任意 part 被替換時，從 controller 執行一次 cleanup 並移除仍存在的其餘 parts。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onRemove(
-        state: BlockState,
-        world: Level,
-        pos: BlockPos,
-        newState: BlockState,
-        moved: Boolean,
-    ) {
-        if (state.block !== newState.block && world is ServerLevel) removeStructure(world, pos, state)
-        super.onRemove(state, world, pos, newState, moved)
-    }
+    override fun beforeReplaced(state: BlockState, world: ServerLevel, pos: BlockPos) = removeStructure(world, pos, state)
 
     /** 在伺服器端把任意 part 的右鍵交給 controller。蹲下與否都只開啟 RoomScreen。 */
     override fun useWithoutItem(

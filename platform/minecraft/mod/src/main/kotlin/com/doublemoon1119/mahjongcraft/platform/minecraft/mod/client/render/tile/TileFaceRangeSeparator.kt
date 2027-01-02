@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.til
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.LightTexture
 import kotlin.math.roundToInt
 
 /**
@@ -65,7 +65,7 @@ object TileFaceRangeSeparator {
             val blue = colorRgb and 0xFF
             val opacity = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
             fun vertex(x: Float, y: Float, u: Float, v: Float) {
-                buffer.addVertex(matrix, x, y, z).setColor(red, green, blue, opacity).setUv(u, v).setLight(LightTexture.FULL_BRIGHT).finishVertex()
+                buffer.addVertex(matrix, x, y, z).setColor(red, green, blue, opacity).setUv(u, v).setLight(FULL_BRIGHT_LIGHT).finishVertex()
             }
             vertex(left, top, 0f, 0f)
             vertex(left + WIDTH, top, 1f, 0f)

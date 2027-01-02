@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.operatorPermissions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -105,8 +106,8 @@ class WorldCommandLookupTest {
         val admin = source(WorldRuntimeTestSupport.server(), mutableListOf())
         val table = dispatcher.root.getChild("mahjongcraft").getChild("table")
 
-        assertTrue(table.canUse(admin.withPermission(2)))
-        assertFalse(table.canUse(admin.withPermission(1)))
+        assertTrue(table.canUse(admin.withPermission(operatorPermissions(2))))
+        assertFalse(table.canUse(admin.withPermission(operatorPermissions(1))))
     }
 
     /**
@@ -257,7 +258,7 @@ class WorldCommandLookupTest {
         Vec3.ZERO,
         Vec2.ZERO,
         WorldRuntimeTestSupport.allocate(ServerLevel::class.java),
-        ADMIN_PERMISSION_LEVEL,
+        operatorPermissions(ADMIN_PERMISSION_LEVEL),
         "test",
         Component.literal("test"),
         server,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.table
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.example.minecraft.presentation.ExampleMinecraftPresentationIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.presentation.ExampleTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
@@ -40,7 +41,7 @@ object ExampleHandRevealChipTablePropKind : TablePropKind {
         return ExampleHandRevealChipEntity(ExampleHandRevealChipEntities.handRevealChip, world).apply {
             placementId = target.id
             tablePropRuleModuleId = target.ruleModuleId
-            moveTo(target.x, target.y, target.z, target.yaw, 0f)
+            placeAt(target.x, target.y, target.z, target.yaw, 0f)
         }
     }
 }

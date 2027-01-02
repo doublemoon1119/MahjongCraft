@@ -4,20 +4,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.item.ItemStack
 import org.joml.Matrix4f
 
 /**
@@ -25,7 +21,7 @@ import org.joml.Matrix4f
  *
  * 只在用戶端使用。除非另有說明，監聽器都在用戶端主執行緒上呼叫。各載入器各自實作，把自己的事件轉成這裡的呼叫。
  */
-interface ClientEvents {
+interface ClientEvents : CoreShaderEvents {
     /**
      * 登記一個用戶端指令。載入器建立用戶端指令表時加入。
      *
@@ -69,11 +65,11 @@ interface ClientEvents {
     fun onClientUseEntity(listener: (LocalPlayer, ClientLevel, InteractionHand, Entity) -> InteractionResult)
 
     /**
-     * 用戶端玩家對空氣使用手上的物品時。回傳 pass 交給其他處理，其他結果代表已處理並結束這次互動。
+     * 用戶端玩家對空氣使用手上的物品時。回傳 [InteractionResult.PASS] 交給其他處理，其他結果代表已處理並結束這次互動。
      *
-     * @param listener 收到玩家、世界與使用的手，回傳處理結果與使用後的物品。
+     * @param listener 收到玩家、世界與使用的手，回傳處理結果。
      */
-    fun onClientUseItem(listener: (LocalPlayer, ClientLevel, InteractionHand) -> InteractionResultHolder<ItemStack>)
+    fun onClientUseItem(listener: (LocalPlayer, ClientLevel, InteractionHand) -> InteractionResult)
 
     /**
      * 每一幀開始繪製世界時。
@@ -145,17 +141,6 @@ interface ClientEvents {
      * @param listener 收到重新載入後的資源管理器。
      */
     fun onClientResourceReload(id: Identifier, listener: (ResourceManager) -> Unit)
-
-    /**
-     * 登記一個自訂核心著色器。每次用戶端資源重新載入、原版重新建立著色器時都會重新建立並交給 [onLoaded]。
-     *
-     * 著色器設定檔位於 `assets/<命名空間>/shaders/core/<路徑>.json`，其中的頂點與片段程式可以用帶命名空間的名稱指定。
-     *
-     * @param id 著色器的識別碼。
-     * @param format 著色器接收的頂點格式。
-     * @param onLoaded 收到建立好的著色器。
-     */
-    fun onRegisterCoreShader(id: Identifier, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit)
 
     /**
      * 登記一個按鍵綁定，讓它出現在按鍵設定中並由用戶端更新狀態。

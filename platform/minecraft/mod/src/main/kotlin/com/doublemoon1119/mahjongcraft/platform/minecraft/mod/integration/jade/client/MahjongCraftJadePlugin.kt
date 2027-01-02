@@ -23,7 +23,6 @@ import snownee.jade.api.IBlockComponentProvider
 import snownee.jade.api.IEntityComponentProvider
 import snownee.jade.api.ITooltip
 import snownee.jade.api.IWailaClientRegistration
-import snownee.jade.api.IWailaPlugin
 import snownee.jade.api.WailaPlugin
 import snownee.jade.api.config.IPluginConfig
 
@@ -34,21 +33,22 @@ import snownee.jade.api.config.IPluginConfig
  * - 只使用用戶端已知的資料，不登記伺服器端的資料提供者。
  */
 @WailaPlugin
-class MahjongCraftJadePlugin : IWailaPlugin {
+class MahjongCraftJadePlugin : TargetHidingPlugin() {
     /**
-     * 登記各物件的資訊，並隱藏浮空文字與看不見的實體。
+     * 登記各物件的資訊。
      *
      * @param registration Jade 的用戶端登記入口。
      */
-    override fun registerClient(registration: IWailaClientRegistration) = CALLS.call(Unit) {
+    override fun registerObjectInfo(registration: IWailaClientRegistration) = CALLS.call(Unit) {
         listOf(TABLE_ID, TILE_ID, SCORING_STICK_ID, BOT_ID).forEach(registration::markAsClientFeature)
         registration.registerBlockComponent(TableProvider, MahjongTableBlock::class.java)
         registration.registerEntityComponent(EntityProvider(TILE_ID) { info, entity -> (entity as? MahjongTileEntity)?.let(info::tile) }, MahjongTileEntity::class.java)
         registration.registerEntityComponent(EntityProvider(TILE_ID) { info, entity -> (entity as? TablePropTileEntity)?.let(info::tablePropTile) }, TablePropTileEntity::class.java)
         registration.registerEntityComponent(EntityProvider(SCORING_STICK_ID) { info, entity -> (entity as? MahjongScoringStickEntity)?.let(info::scoringStick) }, MahjongScoringStickEntity::class.java)
         registration.registerEntityComponent(EntityProvider(BOT_ID) { info, entity -> (entity as? MahjongBotEntity)?.let(info::bot) }, MahjongBotEntity::class.java)
-        hiddenEntityTypes().forEach(registration::hideTarget)
     }
+
+    override fun hideEntityTypes(hide: (EntityType<*>) -> Unit) = CALLS.call(Unit) { hiddenEntityTypes().forEach(hide) }
 
     /** 牌桌的資訊。 */
     private object TableProvider : IBlockComponentProvider {

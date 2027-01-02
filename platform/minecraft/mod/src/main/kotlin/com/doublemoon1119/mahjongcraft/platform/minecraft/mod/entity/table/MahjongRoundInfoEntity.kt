@@ -101,14 +101,14 @@ class MahjongRoundInfoEntity(
     }
 
     /** 純視覺物件，不提供物理阻擋、不參與推擠、不能被互動選取。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     override fun isPushable(): Boolean = false
 
     override fun isPickable(): Boolean = false
 
     /** 覆蓋 billboard 的實際顯示範圍，避免攝影機只依 entity 錨點附近的小範圍進行視錐裁切。 */
-    override fun getBoundingBoxForCulling(): AABB = AABB(
+    override fun visibleBounds(): AABB = AABB(
         x - WIDTH / 2.0,
         y - HEIGHT / 2.0,
         z - WIDTH / 2.0,

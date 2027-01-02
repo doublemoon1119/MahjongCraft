@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.ownsSingleplayerWorld
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.level.ServerPlayer
 
@@ -12,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer
  * @receiver 指令來源。
  * @return 可以使用時為 true。
  */
-internal fun CommandSourceStack.canManageServerConfig(): Boolean = hasPermission(ADMIN_PERMISSION_LEVEL) || (entity as? ServerPlayer)?.isWorldOwner() == true
+internal fun CommandSourceStack.canManageServerConfig(): Boolean = hasOperatorLevel(ADMIN_PERMISSION_LEVEL) || (entity as? ServerPlayer)?.ownsSingleplayerWorld == true
 
 /**
  * 玩家是否可以查看與調整伺服器設定，條件與指令相同。
@@ -20,7 +22,4 @@ internal fun CommandSourceStack.canManageServerConfig(): Boolean = hasPermission
  * @receiver 玩家。
  * @return 可以使用時為 true。
  */
-internal fun ServerPlayer.canManageServerConfig(): Boolean = hasPermissions(ADMIN_PERMISSION_LEVEL) || isWorldOwner()
-
-/** 玩家是否為開啟這個單人世界的人。 */
-private fun ServerPlayer.isWorldOwner(): Boolean = server.isSingleplayerOwner(gameProfile)
+internal fun ServerPlayer.canManageServerConfig(): Boolean = hasOperatorLevel(ADMIN_PERMISSION_LEVEL) || ownsSingleplayerWorld

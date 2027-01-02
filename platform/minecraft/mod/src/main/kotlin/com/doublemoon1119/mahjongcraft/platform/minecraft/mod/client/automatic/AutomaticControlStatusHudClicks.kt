@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.CommandSuggestionListState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isChatTextClickable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.ChatScreenAccessor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.platform.InputConstants
@@ -133,7 +134,7 @@ class AutomaticControlStatusHudClicks(
         val suggestions = (screen as ChatScreenAccessor).`mahjongcraft$commandSuggestions`() as CommandSuggestionListState
         if (suggestions.mahjongcraftSuggestionListVisible()) return true
         if (screen.children().any { it.isMouseOver(mouseX, mouseY) }) return true
-        return Minecraft.getInstance().gui.chat.getClickedComponentStyleAt(mouseX, mouseY)?.clickEvent != null
+        return Minecraft.getInstance().isChatTextClickable(mouseX, mouseY)
     }
 
     /**

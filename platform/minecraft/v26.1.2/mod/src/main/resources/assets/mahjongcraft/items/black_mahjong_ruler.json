@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "mahjongcraft:item/black_mahjong_ruler",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 1908001
+      }
+    ]
+  }
+}

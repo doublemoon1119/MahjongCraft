@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFi
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayerRowDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
@@ -15,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.modKeyMapping
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
@@ -92,11 +92,9 @@ class PlayerStatisticsScreenController internal constructor(
         if (registered) return
         registered = true
         openKeyBinding = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftStatisticsScreenKeys.OPEN_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.value,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftStatisticsScreenKeys.OPEN_KEY,
+                keyCode = InputConstants.UNKNOWN.value,
             ),
         )
         events.onClientTickEnd(::tick)

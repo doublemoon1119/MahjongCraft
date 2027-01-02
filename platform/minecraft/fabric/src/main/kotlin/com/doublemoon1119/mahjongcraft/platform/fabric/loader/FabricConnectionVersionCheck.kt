@@ -5,9 +5,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.version.ConnectionVersions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs
+import io.netty.buffer.Unpooled
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerLoginNetworking
+import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.chat.Component
 import net.minecraft.server.network.ServerLoginPacketListenerImpl
 import java.util.Collections
@@ -54,9 +55,9 @@ object FabricConnectionVersionCheck {
         ServerLoginConnectionEvents.QUERY_START.register { handler, _, sender, synchronizer ->
             val decided = CompletableFuture<Unit>()
             // 回覆的處理拿到的傳送器在各 Fabric API 版本的型別不同，因此沿用查詢開始時這一個。
-            pending[handler] = PendingCheck(decided) { sender.sendPacket(farewellChannelId, PacketByteBufs.empty()) }
+            pending[handler] = PendingCheck(decided) { sender.sendPacket(farewellChannelId, FriendlyByteBuf(Unpooled.EMPTY_BUFFER)) }
             synchronizer.waitFor(decided)
-            sender.sendPacket(channelId, PacketByteBufs.create().also { ConnectionVersions.write(it, serverVersion) })
+            sender.sendPacket(channelId, FriendlyByteBuf(Unpooled.buffer()).also { ConnectionVersions.write(it, serverVersion) })
         }
         ServerLoginNetworking.registerGlobalReceiver(channelId) { _, handler, understood, buf, _, _ ->
             val check = pending.remove(handler)

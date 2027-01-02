@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.distan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.sendTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationArrival
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -46,7 +47,7 @@ internal class ServerRoomInvitationWorld(
     override fun move(playerId: Uuid, location: TableLocation, arrival: RoomInvitationArrival) {
         val player = serverHolder.findPlayer(playerId) ?: return
         val world = serverHolder.current()?.worldOf(location) ?: return
-        player.teleportTo(world, arrival.x, arrival.y, arrival.z, arrival.yaw, 0f)
+        player.sendTo(world, arrival.x, arrival.y, arrival.z, arrival.yaw, 0f)
     }
 
     /**

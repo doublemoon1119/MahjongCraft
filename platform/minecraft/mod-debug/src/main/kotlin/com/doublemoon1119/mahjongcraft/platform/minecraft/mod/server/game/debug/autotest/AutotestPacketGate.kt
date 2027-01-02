@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -70,7 +71,7 @@ internal class AutotestPacketGate(
     override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
         val inner = packet.native as PreparedPacket
         val kept = synchronized(lock) {
-            if (!ended && player.server !== owner) endLocked()
+            if (!ended && player.gameServer !== owner) endLocked()
             (!ended && player.uuid == playerId && packet.channelId in channels).also { if (it) held += HeldPacket(player, inner) }
         }
         if (!kept) checkNotNull(delegate).dispatch(player, inner)

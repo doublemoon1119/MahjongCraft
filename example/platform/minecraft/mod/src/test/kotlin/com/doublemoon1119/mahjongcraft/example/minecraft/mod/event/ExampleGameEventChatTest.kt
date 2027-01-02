@@ -8,10 +8,10 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEv
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEventChat.playerValue
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEventChat.scoreChangeValue
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEventChat.standingValue
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.showTextOnHover
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleEventMessageKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -36,10 +36,7 @@ class ExampleGameEventChatTest {
         assertEquals("[Round 1 settled]", message.string)
         (listOf(message) + message.siblings).forEach { part ->
             assertEquals(ChatFormatting.AQUA.color, part.style.color?.value)
-            assertEquals(
-                expected = "event details",
-                actual = assertIs<Component>(part.style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT)).string,
-            )
+            assertEquals(showTextOnHover(Component.literal("event details")), part.style.hoverEvent)
             assertEquals(null, part.style.clickEvent)
         }
     }

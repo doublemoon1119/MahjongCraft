@@ -29,11 +29,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestPollPause
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.newBoat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.registeredBlock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.savedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rideForced
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -41,14 +46,12 @@ import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
-import net.minecraft.world.entity.vehicle.Boat
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
@@ -138,7 +141,7 @@ internal object AutotestMaidStep : AutotestStep {
     private suspend fun AutotestContext.replaceChairWithStools(tableId: Uuid, stools: MutableList<BlockPos>) {
         val seats = seats(tableId)
         onServer { server ->
-            val stool = BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()
+            val stool = registeredBlock(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()
             server.overworld().allEntities.filter { it.typeId() == CHAIR }.forEach(Entity::discard)
             seats.map { BlockPos.containing(it.x, it.y, it.z) }.forEach { position ->
                 stools += position
@@ -285,7 +288,7 @@ internal object AutotestMaidStep : AutotestStep {
                 onServer { running ->
                     checkNotNull(maid(running)).apply {
                         stopRiding()
-                        moveTo(start.x, start.y, start.z)
+                        placeAt(start.x, start.y, start.z, yRot, xRot)
                     }
                 }
                 val back = waitUntil(maxTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
@@ -302,11 +305,11 @@ internal object AutotestMaidStep : AutotestStep {
         val boat = onServer { running ->
             val maid = checkNotNull(maid(running))
             val start = Vec3.atBottomCenterOf(stepTable.position).add(0.0, 0.0, STEP_AWAY)
-            val boat = Boat(running.overworld(), start.x, start.y, start.z + 1.0)
+            val boat = newBoat(running.overworld(), start.x, start.y, start.z + 1.0)
             running.overworld().addFreshEntity(boat)
-            checkNotNull(running.playerList.getPlayer(checkNotNull(client.player).uuid)).startRiding(boat, true)
+            checkNotNull(running.playerList.getPlayer(checkNotNull(client.player).uuid)).rideForced(boat)
             maid.stopRiding()
-            maid.moveTo(start.x, start.y, start.z)
+            maid.placeAt(start.x, start.y, start.z, maid.yRot, maid.xRot)
             boat
         }
         val back = waitUntil(maxTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
@@ -352,7 +355,7 @@ internal object AutotestMaidStep : AutotestStep {
             val behind = checkNotNull(maid(running)).let { it.position().subtract(Vec3.directionFromRotation(0f, checkNotNull(it.vehicle).yRot)) }
             val stand = ArmorStand(running.overworld(), behind.x, behind.y, behind.z)
             running.overworld().addFreshEntity(stand)
-            player.startRiding(stand, true)
+            player.rideForced(stand)
             player.stopRiding()
             stand.discard()
             running.tickCount + FOLLOW_OWNER_TICKS
@@ -422,7 +425,7 @@ internal object AutotestMaidStep : AutotestStep {
     private fun AutotestContext.clientMaid(): LivingEntity? = client.level?.entitiesForRendering()?.firstOrNull { it.typeId() == MAID } as? LivingEntity
 
     /** @return 女僕存檔中的好感度。 */
-    private fun Entity.favorability(): Int = saveWithoutId(CompoundTag()).readInt("MaidFavorability")
+    private fun Entity.favorability(): Int = savedData().readInt("MaidFavorability")
 
     /** @return 實體類型的 ID。 */
     private fun Entity.typeId(): String = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()

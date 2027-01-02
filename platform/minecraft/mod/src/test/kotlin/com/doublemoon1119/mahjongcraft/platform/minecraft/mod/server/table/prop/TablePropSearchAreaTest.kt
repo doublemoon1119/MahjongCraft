@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.packChunkPos
 import net.minecraft.core.BlockPos
-import net.minecraft.world.level.ChunkPos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,12 +30,12 @@ class TablePropSearchAreaTest {
                 },
             ),
         )
-        assertEquals(setOf(ChunkPos.asLong(-1, -1), ChunkPos.asLong(-1, 0), ChunkPos.asLong(0, -1), ChunkPos.asLong(0, 0)), queried)
+        assertEquals(setOf(packChunkPos(-1, -1), packChunkPos(-1, 0), packChunkPos(0, -1), packChunkPos(0, 0)), queried)
         assertFalse(
             actual = TablePropSearchArea.entitiesLoaded(
                 pos = BlockPos(0, 64, 0),
                 blocksLoaded = { _, _ -> true },
-                savedEntitiesLoaded = { it != ChunkPos.asLong(-1, -1) },
+                savedEntitiesLoaded = { it != packChunkPos(-1, -1) },
             ),
         )
     }

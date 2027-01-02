@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 
 /**
  * 放在方塊上的牌尺，純裝飾，不參與牌局。
@@ -69,22 +70,22 @@ class MahjongRulerEntity(
     }
 
     /** 依朝向與擺法計算包住整支牌尺的範圍，底面貼齊實體位置。 */
-    override fun makeBoundingBox(): AABB {
+    override fun boundsAt(position: Vec3): AABB {
         // 父類別建構時就會計算範圍，此時同步欄位還沒建立，以剛放下時的平放計算。
-        val currentPosture = if (entityData == null) MahjongRulerPosture.FLAT else posture
+        val currentPosture = if (hasSyncedFields) posture else MahjongRulerPosture.FLAT
         val footprint = MahjongRulerDimensions.footprint(yRot.toDouble(), currentPosture)
         return AABB(
-            x - footprint.halfX,
-            y,
-            z - footprint.halfZ,
-            x + footprint.halfX,
-            y + MahjongRulerDimensions.height(currentPosture),
-            z + footprint.halfZ,
+            position.x - footprint.halfX,
+            position.y,
+            position.z - footprint.halfZ,
+            position.x + footprint.halfX,
+            position.y + MahjongRulerDimensions.height(currentPosture),
+            position.z + footprint.halfZ,
         )
     }
 
     /** 牌尺不提供物理阻擋，僅供視線選取。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 牌尺不參與一般 entity 推擠。 */
     override fun isPushable(): Boolean = false
@@ -101,7 +102,7 @@ class MahjongRulerEntity(
      * @param player 進行互動的玩家。
      * @param hand 玩家使用的手。
      */
-    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+    override fun interactWith(player: Player, hand: InteractionHand): InteractionResult {
         if (!player.isShiftKeyDown) return InteractionResult.PASS
         if (level().isClientSide) return InteractionResult.SUCCESS
         posture = posture.next()
@@ -116,7 +117,7 @@ class MahjongRulerEntity(
     override fun skipAttackInteraction(attacker: Entity): Boolean {
         val player = attacker as? Player ?: return false
         if (!level().isClientSide) {
-            if (!player.abilities.instabuild) spawnAtLocation(asItemStack())
+            if (!player.abilities.instabuild) dropItem(asItemStack())
             playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f)
             discard()
         }

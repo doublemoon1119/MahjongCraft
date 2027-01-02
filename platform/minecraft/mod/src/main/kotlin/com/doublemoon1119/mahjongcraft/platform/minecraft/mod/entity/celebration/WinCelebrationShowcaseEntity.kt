@@ -112,7 +112,7 @@ class WinCelebrationShowcaseEntity(
     fun elapsedTicks(tickDelta: Float): Double = level().gameTime.toDouble() + tickDelta - startGameTime
 
     /** 純視覺舞台不提供碰撞。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 純視覺舞台不參與推擠。 */
     override fun isPushable(): Boolean = false

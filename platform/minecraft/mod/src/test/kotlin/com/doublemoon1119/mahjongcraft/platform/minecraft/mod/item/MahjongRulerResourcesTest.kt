@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.data.ingredientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
@@ -34,15 +35,14 @@ class MahjongRulerResourcesTest {
             val glass = resource("${DataPackLayout.RECIPES}/${color.itemPath}.json").jsonObject
             val pane = color.dyeName?.let { "minecraft:${it}_stained_glass_pane" } ?: "minecraft:glass_pane"
             assertEquals(listOf("GGG"), glass.getValue("pattern").jsonArray.map { it.jsonPrimitive.content })
-            assertEquals(pane, glass.getValue("key").jsonObject.getValue("G").jsonObject.string("item"))
+            assertEquals(pane, glass.getValue("key").jsonObject.getValue("G").ingredientText())
             assertEquals("mahjongcraft:${color.itemPath}", glass.getValue("result").jsonObject.string(DataPackLayout.RECIPE_RESULT_ITEM))
             assertEquals(RULERS_PER_CRAFT, glass.getValue("result").jsonObject.string("count").toInt())
 
             val dyeName = color.dyeName ?: return@forEach
             val dyeing = resource("${DataPackLayout.RECIPES}/${color.itemPath}_from_dye.json").jsonObject
-            val ingredients = dyeing.getValue("ingredients").jsonArray.map { it.jsonObject }
-            assertEquals(listOf("mahjongcraft:mahjong_rulers"), ingredients.mapNotNull { it["tag"]?.jsonPrimitive?.content })
-            assertEquals(listOf("minecraft:${dyeName}_dye"), ingredients.mapNotNull { it["item"]?.jsonPrimitive?.content })
+            val ingredients = dyeing.getValue("ingredients").jsonArray.map { it.ingredientText() }
+            assertEquals(setOf("#mahjongcraft:mahjong_rulers", "minecraft:${dyeName}_dye"), ingredients.toSet())
             assertEquals("mahjongcraft:${color.itemPath}", dyeing.getValue("result").jsonObject.string(DataPackLayout.RECIPE_RESULT_ITEM))
         }
     }

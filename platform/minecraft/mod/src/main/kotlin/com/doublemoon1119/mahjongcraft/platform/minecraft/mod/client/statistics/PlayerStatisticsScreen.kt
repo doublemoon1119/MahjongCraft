@@ -27,9 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStati
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -74,7 +72,7 @@ internal class PlayerStatisticsScreen(
     private val wins by lazy { winCards(font) }
 
     /** 徽章的繪製。 */
-    private val badges by lazy { StatisticsBadges(font = font, registries = checkNotNull(minecraft?.level).registryAccess()) }
+    private val badges by lazy { StatisticsBadges(font = font, registries = checkNotNull(gameClient?.level).registryAccess()) }
 
     /** 是否展開全部徽章。 */
     private var badgesExpanded = false
@@ -182,7 +180,7 @@ internal class PlayerStatisticsScreen(
         stopSharingButton = button(Component.translatable(MinecraftStatisticsScreenKeys.STOP_SHARING), layout.frame.footerSlot(STOP_SHARING_SLOT)) {
             controller.changeSharing(StatisticsSharingActionDto.STOP_SHARING)
         }
-        stopSharingButton.tooltip = Tooltip.create(Component.translatable(MinecraftStatisticsScreenKeys.STOP_SHARING_TOOLTIP))
+        stopSharingButton.setTooltip(Tooltip.create(Component.translatable(MinecraftStatisticsScreenKeys.STOP_SHARING_TOOLTIP)))
         val leaveKey = if (returnScreen == null) MinecraftHistoryScreenKeys.CLOSE else MinecraftHistoryScreenKeys.BACK
         button(Component.translatable(leaveKey), layout.frame.footerSlot(HistoryPageFrame.LAST_SLOT)) { onClose() }
     }
@@ -265,29 +263,35 @@ internal class PlayerStatisticsScreen(
         ruleButton.active = canQuery && rules.isNotEmpty()
         periodButton.active = canQuery
         humansButton.active = canQuery
-        ruleButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftStatisticsScreenKeys.RULE_TOOLTIP),
-                labels = rules.map(ruleName),
-                currentIndex = rules.indexOf(conditions.ruleModuleId),
+        ruleButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftStatisticsScreenKeys.RULE_TOOLTIP),
+                    labels = rules.map(ruleName),
+                    currentIndex = rules.indexOf(conditions.ruleModuleId),
+                ),
             ),
         )
         periodButton.message = periodName(conditions.recentOnly)
-        periodButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftStatisticsScreenKeys.PERIOD_TOOLTIP),
-                labels = PERIODS.map(::periodName),
-                currentIndex = PERIODS.indexOf(conditions.recentOnly),
-                hints = CycleButtonInput.hintTexts(optionCount = PERIODS.size),
+        periodButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftStatisticsScreenKeys.PERIOD_TOOLTIP),
+                    labels = PERIODS.map(::periodName),
+                    currentIndex = PERIODS.indexOf(conditions.recentOnly),
+                    hints = CycleButtonInput.hintTexts(optionCount = PERIODS.size),
+                ),
             ),
         )
         humansButton.message = humansName(conditions.humans)
-        humansButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftStatisticsScreenKeys.HUMANS_TOOLTIP),
-                labels = StatisticsHumanFilterDto.entries.map(::humansName),
-                currentIndex = conditions.humans.ordinal,
-                hints = CycleButtonInput.hintTexts(optionCount = StatisticsHumanFilterDto.entries.size),
+        humansButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftStatisticsScreenKeys.HUMANS_TOOLTIP),
+                    labels = StatisticsHumanFilterDto.entries.map(::humansName),
+                    currentIndex = conditions.humans.ordinal,
+                    hints = CycleButtonInput.hintTexts(optionCount = StatisticsHumanFilterDto.entries.size),
+                ),
             ),
         )
         refreshButton.active = canQuery && controller.state.status != HistoryBrowseStatus.Loading
@@ -312,27 +316,31 @@ internal class PlayerStatisticsScreen(
         val idle = !controller.state.isChangingSharing
         visibilityButton.active = idle
         visibilityButton.message = visibilityName(sharing.isPublic)
-        visibilityButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftStatisticsScreenKeys.VISIBILITY_TOOLTIP),
-                labels = VISIBILITIES.map(::visibilityName),
-                currentIndex = VISIBILITIES.indexOf(sharing.isPublic),
-                hints = CycleButtonInput.hintTexts(optionCount = VISIBILITIES.size),
+        visibilityButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftStatisticsScreenKeys.VISIBILITY_TOOLTIP),
+                    labels = VISIBILITIES.map(::visibilityName),
+                    currentIndex = VISIBILITIES.indexOf(sharing.isPublic),
+                    hints = CycleButtonInput.hintTexts(optionCount = VISIBILITIES.size),
+                ),
             ),
         )
         stopSharingButton.active = idle
         val cooldown = sharing.cooldownSeconds(time)
         shareButton.active = idle && sharing.sharingEnabled && cooldown == 0 && shown != null && controller.state.status == HistoryBrowseStatus.Ready
         shareButton.message = if (cooldown > 0) Component.translatable(MinecraftStatisticsScreenKeys.SHARE_COOLDOWN, cooldown) else Component.translatable(MinecraftStatisticsScreenKeys.SHARE)
-        shareButton.tooltip = Tooltip.create(
-            when {
-                !sharing.sharingEnabled -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_DISABLED_TOOLTIP)
-                shown == null -> emptyText()
-                remaining != null -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_ACTIVE_TOOLTIP, ceilMinutes(remaining))
-                cooldown > 0 -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_COOLDOWN_TOOLTIP, cooldown)
-                sharing.isPublic -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_TOOLTIP)
-                else -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_PRIVATE_TOOLTIP, ceilMinutes(sharing.shareDuration))
-            },
+        shareButton.setTooltip(
+            tooltip = Tooltip.create(
+                when {
+                    !sharing.sharingEnabled -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_DISABLED_TOOLTIP)
+                    shown == null -> emptyText()
+                    remaining != null -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_ACTIVE_TOOLTIP, ceilMinutes(remaining))
+                    cooldown > 0 -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_COOLDOWN_TOOLTIP, cooldown)
+                    sharing.isPublic -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_TOOLTIP)
+                    else -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_PRIVATE_TOOLTIP, ceilMinutes(sharing.shareDuration))
+                },
+            ),
         )
     }
 
@@ -555,14 +563,12 @@ internal class PlayerStatisticsScreen(
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = dropdown.keyPressed(font, height, keyCode) || super.keyboardKeyPressed(keyCode, scanCode, modifiers)
 
     /** 下拉清單展開時，暫停底層控制項的提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
+    override val hidesTooltips: Boolean get() = dropdown.isOpen
 
     override fun isPauseScreen(): Boolean = false
 
     override fun onClose() {
-        minecraft?.setScreen(returnScreen)
+        gameClient?.setScreen(returnScreen)
     }
 
     /**

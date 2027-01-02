@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.handbook.MinecraftHandbookScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
@@ -10,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.Guide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.modKeyMapping
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
@@ -18,7 +18,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
-import net.minecraft.world.InteractionResultHolder
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 
@@ -60,11 +60,9 @@ class MahjongHandbookScreenController internal constructor(
         if (registered) return
         registered = true
         openKeyBinding = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftHandbookScreenKeys.OPEN_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.KEY_SEMICOLON,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftHandbookScreenKeys.OPEN_KEY,
+                keyCode = InputConstants.KEY_SEMICOLON,
             ),
         )
         events.onClientTickEnd(::tick)
@@ -72,9 +70,9 @@ class MahjongHandbookScreenController internal constructor(
             val stack = player.getItemInHand(hand)
             if (stack.`is`(ModItems.MAHJONG_HANDBOOK)) {
                 open(Minecraft.getInstance())
-                InteractionResultHolder.success(stack)
+                InteractionResult.SUCCESS
             } else {
-                InteractionResultHolder.pass(stack)
+                InteractionResult.PASS
             }
         }
     }

@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.serverDecisionKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.selectFirstHotbarSlot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
@@ -38,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketRecorder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
@@ -311,7 +313,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
      * @param pos 方塊位置。
      * @return 桌子位置。
      */
-    private fun locationOf(server: MinecraftServer, pos: BlockPos): TableLocation = TableLocation(server.overworld().dimension().location().toString(), pos.x, pos.y, pos.z)
+    private fun locationOf(server: MinecraftServer, pos: BlockPos): TableLocation = TableLocation(server.overworld().dimension().keyId.toString(), pos.x, pos.y, pos.z)
 
     /**
      * 中止本機玩家參與中的對局，讓那些桌子回到房間，之後由 [leaveRooms] 離開。在對局中的玩家不能在別的桌子建立房間。
@@ -357,7 +359,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         val client = context.client
         val player = checkNotNull(client.player)
         if (!context.teleport(x = TABLE.x + 0.5, y = -60.0, z = TABLE.z - 2.5, yaw = 0f, pitch = 30f)) return null
-        player.inventory.selected = 0
+        player.selectFirstHotbarSlot()
         if (!context.clearInventory()) return null
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
         if (!context.check("Holding a one-block table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
@@ -733,7 +735,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
     private fun registeredTableId(server: MinecraftServer): Uuid? {
         val tableId = (server.overworld().getBlockEntity(TABLE) as? MahjongTableController)?.mahjongTableState?.tableId ?: return null
         val location = AutotestWorldServices.services(server).tableLocationRegistry.get(tableId)?.location ?: return null
-        val atTable = location.dimensionId == server.overworld().dimension().location().toString() &&
+        val atTable = location.dimensionId == server.overworld().dimension().keyId.toString() &&
             location.x == TABLE.x &&
             location.y == TABLE.y &&
             location.z == TABLE.z

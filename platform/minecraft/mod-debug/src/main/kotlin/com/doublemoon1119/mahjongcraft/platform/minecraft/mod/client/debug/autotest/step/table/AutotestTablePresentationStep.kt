@@ -40,6 +40,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Ven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.chunkPosOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import kotlinx.coroutines.CompletableDeferred
@@ -136,7 +138,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val level = server.overworld()
         val position = server.playerList.players.first().position()
         val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            placeAt(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(
                 tableId = tableId,
                 soundId = soundId,
@@ -164,7 +166,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val active = AutotestWorldServices.services().activeTablePresentations
         val staleTable = Uuid.random()
         val liveTable = Uuid.random()
-        val tableChunk = ChunkPos(stepTable.position)
+        val tableChunk = chunkPosOf(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
         val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
@@ -175,7 +177,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             listOf(staleTable, liveTable).associateWith { table ->
                 val offset = if (table == staleTable) 0.0 else 1.0
                 MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-                    moveTo(origin.x + offset, origin.y, origin.z, 0f, 0f)
+                    placeAt(origin.x + offset, origin.y, origin.z, 0f, 0f)
                     configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                     bindPresentation(active.previewKey(table))
                     check(level.addFreshEntity(this)) { "The sound timeline was not added" }
@@ -227,7 +229,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkUntickedPresentationRetired(pace: WorldPace.Held) {
         val active = AutotestWorldServices.services().activeTablePresentations
         val table = Uuid.random()
-        val tableChunk = ChunkPos(stepTable.position)
+        val tableChunk = chunkPosOf(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
         val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
@@ -236,7 +238,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val entity = onServer { server ->
             val level = server.overworld()
             MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-                moveTo(origin.x, origin.y, origin.z, 0f, 0f)
+                placeAt(origin.x, origin.y, origin.z, 0f, 0f)
                 configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                 bindPresentation(active.previewKey(table))
                 check(level.addFreshEntity(this)) { "The sound timeline was not added" }
@@ -293,7 +295,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkMissingTable(tableId: Uuid, pace: WorldPace) {
         val services = AutotestWorldServices.services()
         val missingTableId = Uuid.random()
-        val tableChunk = ChunkPos(stepTable.position)
+        val tableChunk = chunkPosOf(stepTable.position)
         val chunk = ChunkPos(tableChunk.x + MISSING_TABLE_CHUNK_OFFSET, tableChunk.z)
         val pos = BlockPos(chunk.middleBlockX, stepTable.position.y, chunk.middleBlockZ)
         val loadedBefore = onServer { server -> server.overworld().chunkSource.hasChunk(chunk.x, chunk.z) }
@@ -304,7 +306,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             val key = services.activeTablePresentations.previewKey(missingTableId)
             val position = server.playerList.players.first().position()
             val template = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-                moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+                placeAt(position.x, position.y + 1.0, position.z, 0f, 0f)
                 configure(tableId = missingTableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                 bindPresentation(key)
             }
@@ -483,7 +485,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val level = server.overworld()
         val position = server.playerList.players.first().position()
         val template = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            placeAt(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
             bindPresentation(key)
         }

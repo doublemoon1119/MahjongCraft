@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -71,7 +72,7 @@ internal class ServerConfigScreenController(
         if (isPermitted()) {
             open(parent = null)
         } else {
-            client.player?.displayClientMessage(Component.translatable(MinecraftServerConfigScreenKeys.NO_PERMISSION), false)
+            client.player?.showMessage(Component.translatable(MinecraftServerConfigScreenKeys.NO_PERMISSION), false)
         }
     }
 }

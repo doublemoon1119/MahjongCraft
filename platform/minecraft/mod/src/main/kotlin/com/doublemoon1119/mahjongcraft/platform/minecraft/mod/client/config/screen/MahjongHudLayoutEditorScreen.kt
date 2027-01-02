@@ -456,7 +456,7 @@ class MahjongHudLayoutEditorScreen(
      */
     private fun apply(returnAfterSave: Boolean) {
         if (!model.hasUnsavedChanges) {
-            if (returnAfterSave) minecraft?.setScreen(parent)
+            if (returnAfterSave) gameClient?.setScreen(parent)
             return
         }
         val result = parent.applyHudLayout(model.draft)
@@ -464,7 +464,7 @@ class MahjongHudLayoutEditorScreen(
         if (result.saved) {
             model = model.markApplied()
             refreshButtons()
-            if (returnAfterSave) minecraft?.setScreen(parent)
+            if (returnAfterSave) gameClient?.setScreen(parent)
         }
     }
 
@@ -496,16 +496,16 @@ class MahjongHudLayoutEditorScreen(
     /** 無變更時直接返回。有變更時開啟三選項確認畫面。 */
     private fun requestReturn() {
         if (!model.hasUnsavedChanges) {
-            minecraft?.setScreen(parent)
+            gameClient?.setScreen(parent)
         } else {
-            minecraft?.setScreen(
+            gameClient?.setScreen(
                 UnsavedChangesConfirmationScreen(
                     previousScreen = this,
                     onApply = {
-                        minecraft?.setScreen(this)
+                        gameClient?.setScreen(this)
                         apply(returnAfterSave = true)
                     },
-                    onDiscard = { minecraft?.setScreen(parent) },
+                    onDiscard = { gameClient?.setScreen(parent) },
                     changesPreview = clientConfigDifferenceText(
                         from = MahjongClientConfigState(hudLayout = model.baseline),
                         to = MahjongClientConfigState(hudLayout = model.draft),
@@ -530,8 +530,8 @@ class MahjongHudLayoutEditorScreen(
         applyButton?.active = model.hasUnsavedChanges
         undoButton?.active = model.hasUnsavedChanges
         resetButton?.active = !model.isDefault
-        applyButton?.tooltip = tooltip
-        undoButton?.tooltip = tooltip
+        applyButton?.setTooltip(tooltip)
+        undoButton?.setTooltip(tooltip)
     }
 
     /** 依手動隱藏、拖曳狀態與目前焦點同步全部原版 widget 的顯示狀態。 */

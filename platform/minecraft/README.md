@@ -91,28 +91,36 @@ changed requirement, updates the page in the same commit.
 | [Cross-version common](common/README.md) | Minecraft-facing contracts, assets, configuration, layout, and presentation models shared across supported versions. |
 | [Shared Minecraft mod sources](mod/README.md) | Code, resources and tests that are the same for every supported Minecraft version; each version's mod module compiles them. |
 | [Shared mod sources for Minecraft 1.20.1 and 1.21.1](mod-v1.20.1-v1.21.1/README.md) | Adapter code that is the same for these two versions but not for every supported one; both mod modules compile it. |
+| [Shared mod sources for Minecraft 1.21.1 and 26.1.2](mod-v1.21.1-v26.1.2/README.md) | Adapter code and data pack files that are the same for these two versions but not for every supported one; both mod modules compile it. |
 | [Minecraft 1.20.1 mod](v1.20.1/mod/README.md) | Minecraft 1.20.1 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
 | [Minecraft 1.21.1 mod](v1.21.1/mod/README.md) | Minecraft 1.21.1 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
+| [Minecraft 26.1.2 mod](v26.1.2/mod/README.md) | Minecraft 26.1.2 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
 | [Shared Fabric sources](fabric/README.md) | Fabric runtime integration, rendering, commands and persistence that are the same for every supported Minecraft version; each version's Fabric module compiles them. |
+| [Shared Fabric sources for Minecraft 1.20.1 and 1.21.1](fabric-v1.20.1-v1.21.1/README.md) | Fabric registration that is the same for these two versions but not for every supported one; both Fabric modules compile it. |
 | [Minecraft 1.20.1 Fabric](v1.20.1/fabric/README.md) | Fabric 1.20.1 networking and metadata, compiled with the shared Fabric sources, and final mod packaging. |
 | [Minecraft 1.21.1 Fabric](v1.21.1/fabric/README.md) | Fabric 1.21.1 networking and metadata, compiled with the shared Fabric sources, and final mod packaging. |
+| [Minecraft 26.1.2 Fabric](v26.1.2/fabric/README.md) | Fabric 26.1.2 registration, networking and metadata, compiled with the shared Fabric sources, and final mod packaging. |
 | [Shared Forge and NeoForge sources](forge-neoforge/README.md) | Code that both Forge and NeoForge use and Fabric does not, such as the Touhou Little Maid integration; both loader modules compile it. |
 | [Minecraft 1.20.1 Forge](v1.20.1/forge/README.md) | Forge runtime integration, rendering, commands, persistence, and final mod packaging. |
 | [Minecraft 1.21.1 NeoForge](v1.21.1/neoforge/README.md) | NeoForge runtime integration, rendering, commands, persistence, and final mod packaging. |
 | [Cross-version common debug tools](common-debug/README.md) | Development-only debug code and resources that do not call Minecraft, such as debug rules, scenario data and stress test statistics. |
 | [Shared Minecraft mod debug tools](mod-debug/README.md) | Development-only debug commands, scenarios, stress tests and automated tests that are the same for every supported Minecraft version. |
+| [Shared mod debug tools for Minecraft 1.20.1 and 1.21.1](mod-debug-v1.20.1-v1.21.1/README.md) | Debug adapter code that is the same for these two versions but not for every supported one. |
+| [Shared mod debug tools for Minecraft 1.21.1 and 26.1.2](mod-debug-v1.21.1-v26.1.2/README.md) | Debug code that is the same for these two versions but not for every supported one. |
 | [Minecraft 1.20.1 mod debug tools](v1.20.1/mod-debug/README.md) | Minecraft 1.20.1 debug code, such as the automated test's mixins, compiled with the shared debug tools against vanilla Minecraft. |
 | [Minecraft 1.21.1 mod debug tools](v1.21.1/mod-debug/README.md) | Minecraft 1.21.1 debug code, compiled with the shared debug tools against vanilla Minecraft. |
+| [Minecraft 26.1.2 mod debug tools](v26.1.2/mod-debug/README.md) | Minecraft 26.1.2 debug code, compiled with the shared debug tools against vanilla Minecraft. |
 | [Shared Fabric debug sources](fabric-debug/README.md) | Fabric entrypoints for the debug tools that are the same for every supported Minecraft version. |
 | [Minecraft 1.20.1 Fabric debug tools](v1.20.1/fabric-debug/README.md) | Fabric 1.20.1 debug tools module, loaded into development runs and never packaged. |
 | [Minecraft 1.21.1 Fabric debug tools](v1.21.1/fabric-debug/README.md) | Fabric 1.21.1 debug tools module, loaded into development runs and never packaged. |
+| [Minecraft 26.1.2 Fabric debug tools](v26.1.2/fabric-debug/README.md) | Fabric 26.1.2 debug tools module, loaded into development runs and never packaged. |
 | [Minecraft 1.20.1 Forge debug tools](v1.20.1/forge-debug/README.md) | Forge entry points for the debug tools, loaded into development runs and never packaged. |
 | [Minecraft 1.21.1 NeoForge debug tools](v1.21.1/neoforge-debug/README.md) | NeoForge entry points for the debug tools, loaded into development runs and never packaged. |
 
 ## Target
 
 The catalog-backed targets are `minecraft-v1.20.1-fabric`, `minecraft-v1.20.1-forge`,
-`minecraft-v1.21.1-fabric` and `minecraft-v1.21.1-neoforge`.
+`minecraft-v1.21.1-fabric`, `minecraft-v1.21.1-neoforge` and `minecraft-v26.1.2-fabric`.
 Cross-version code uses the core Java policy; version and loader modules use the Java policy
 declared by the selected target.
 

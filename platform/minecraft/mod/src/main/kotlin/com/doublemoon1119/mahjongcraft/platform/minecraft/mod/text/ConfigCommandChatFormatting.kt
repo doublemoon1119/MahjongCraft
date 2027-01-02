@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClient
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSetting
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showTextOnHover
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 
@@ -174,7 +174,7 @@ fun bracketedInteractiveLabel(
     clickEvent: ClickEvent? = null,
     color: ChatFormatting = ChatFormatting.AQUA,
 ): MutableComponent {
-    var style = Style.EMPTY.withColor(color).withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverText))
+    var style = Style.EMPTY.withColor(color).withHoverEvent(showTextOnHover(hoverText))
     if (clickEvent != null) style = style.withClickEvent(clickEvent)
     return Component.literal("[").setStyle(style)
         .append(label.copy().setStyle(style))

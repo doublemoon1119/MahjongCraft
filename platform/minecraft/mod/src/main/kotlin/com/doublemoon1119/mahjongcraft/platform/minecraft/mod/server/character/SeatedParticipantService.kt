@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Roo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.RoomDiscoveryBudget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantObservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
@@ -400,10 +401,10 @@ internal class SeatedParticipantService(
     private suspend fun refreshExcludedNames(room: Room, current: MinecraftServer) {
         val host = current.playerList.getPlayer(room.hostId.toJavaUuid()) ?: return
         val location = locations.get(room.id)?.location ?: return
-        if (host.serverLevel().dimensionId != location.dimensionId) return
+        if (host.serverWorld.dimensionId != location.dimensionId) return
         for ((identity, member) in room.admission.excludedParticipants) {
             if (server !== current || identity.sourceId != SeatedParticipantSources.WORLD_ENTITY) continue
-            val entity = host.serverLevel().getEntity(identity.subjectId.toJavaUuid()) ?: continue
+            val entity = host.serverWorld.getEntity(identity.subjectId.toJavaUuid()) ?: continue
             if (!entity.isAlive || host !in TrackingPlayers.of(entity)) continue
             val eligible = describe(entity, room.hostId) as? ParticipantCheck.Eligible ?: continue
             val envelope = persistence.characterSnapshot() ?: return

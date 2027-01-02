@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.DebugOptionKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.operatorPermissions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
@@ -29,6 +31,10 @@ import kotlin.test.assertTrue
 
 /** 驗證根層的 debug 指令樹在沒有開啟存檔時的執行與補全。 */
 class DebugCommandTreeTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 情境登錄；補全的固定目錄來自它。 */
     private val scenarios = DebugGameScenarioRegistry()
 
@@ -167,7 +173,7 @@ class DebugCommandTreeTest {
             Vec3.ZERO,
             Vec2.ZERO,
             unsafe.allocateInstance(ServerLevel::class.java) as ServerLevel,
-            ADMIN_PERMISSION_LEVEL,
+            operatorPermissions(ADMIN_PERMISSION_LEVEL),
             "test",
             Component.literal("test"),
             unsafe.allocateInstance(DedicatedServer::class.java) as DedicatedServer,

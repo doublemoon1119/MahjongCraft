@@ -6,6 +6,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockYLimit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.isSolidObstacle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.lowestBlockY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rideForced
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatCollisionPolicy
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
@@ -65,12 +70,12 @@ class MahjongStoolSeatService internal constructor(
 
         val seatTopY = stoolPos.y + stool.design.seatHeight
         val seat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = world).apply {
-            moveTo(
-                stoolPos.x + HALF_BLOCK,
-                MahjongStoolSeatGeometry.seatY(seatTopY),
-                stoolPos.z + HALF_BLOCK,
-                seatYaw,
-                0.0f,
+            placeAt(
+                x = stoolPos.x + HALF_BLOCK,
+                y = MahjongStoolSeatGeometry.seatY(seatTopY),
+                z = stoolPos.z + HALF_BLOCK,
+                yRot = seatYaw,
+                xRot = 0.0f,
             )
             passengerBottomHeight = bottomHeightOf(entity)
             markOccupancyChecked()
@@ -97,7 +102,7 @@ class MahjongStoolSeatService internal constructor(
             ) {
                 return false
             }
-            if (!entity.startRiding(seat, true)) return false
+            if (!entity.rideForced(seat)) return false
             seat.positionRider(entity)
             synchronizeSeatedFacing(entity, seatYaw)
             if (entity.vehicle !== seat) return false
@@ -126,12 +131,12 @@ class MahjongStoolSeatService internal constructor(
                 entity.xRot,
             )
         } else {
-            entity.moveTo(
-                entity.x,
-                entity.y,
-                entity.z,
-                seatYaw,
-                entity.xRot,
+            entity.placeAt(
+                x = entity.x,
+                y = entity.y,
+                z = entity.z,
+                yRot = seatYaw,
+                xRot = entity.xRot,
             )
         }
     }
@@ -234,7 +239,7 @@ class MahjongStoolSeatService internal constructor(
             body.maxY,
             body.maxZ + COLLISION_MARGIN,
         )
-        if (minimum.y < world.minBuildHeight || maximum.y >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(body)) return false
+        if (minimum.y < world.lowestBlockY || maximum.y >= world.blockYLimit || !world.worldBorder.isWithinBounds(body)) return false
         for (chunkX in (minimum.x shr 4)..(maximum.x shr 4)) {
             for (chunkZ in (minimum.z shr 4)..(maximum.z shr 4)) {
                 if (!world.chunkSource.hasChunk(chunkX, chunkZ)) return false
@@ -245,7 +250,7 @@ class MahjongStoolSeatService internal constructor(
                 SeatCollisionPolicy.blocks(
                     removed = it.isRemoved,
                     spectator = it.isSpectator,
-                    physical = it is LivingEntity || it.canBeCollidedWith(),
+                    physical = it is LivingEntity || it.isSolidObstacle,
                 ) &&
                     !SeatCollisionScope.ignores(entity, it)
             }.isEmpty()

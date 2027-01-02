@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.sendTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import kotlinx.coroutines.CompletableDeferred
@@ -94,7 +96,7 @@ internal class DebugRoomWatchCommand(
      */
     private suspend fun play(source: CommandSourceStack, tableId: Uuid, matchOf: suspend (ServerPlayer) -> Uuid?) {
         val table = tableLocations.get(tableId)?.location
-        val level = source.server.allLevels.firstOrNull { it.dimension().location().toString() == table?.dimensionId }
+        val level = source.server.allLevels.firstOrNull { it.dimension().keyId.toString() == table?.dimensionId }
         if (table == null || level == null) {
             source.fail("The mahjong table is not in this world")
             return
@@ -102,7 +104,7 @@ internal class DebugRoomWatchCommand(
         val bot = AutotestBotPlayer.join(source.server, BOT_NAME)
         // 創造模式的玩家不會被怪物攻擊，對局不會中斷。
         bot.setGameMode(GameType.CREATIVE)
-        bot.teleportTo(level, table.x + 0.5, table.y.toDouble(), table.z + 0.5 - STANDING_DISTANCE, 0f, 30f)
+        bot.sendTo(level, table.x + 0.5, table.y.toDouble(), table.z + 0.5 - STANDING_DISTANCE, 0f, 30f)
         val matchId = matchOf(bot)
         if (matchId == null) {
             source.fail("$BOT_NAME could not start the match")

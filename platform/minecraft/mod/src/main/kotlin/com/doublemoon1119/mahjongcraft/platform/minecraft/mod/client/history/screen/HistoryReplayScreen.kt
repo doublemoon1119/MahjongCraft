@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isControlHeld
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -203,9 +204,9 @@ internal class HistoryReplayScreen(
         handButton = addRenderableWidget(button(Component.empty(), layout.handSelector) { toggleHandList() })
         handButton.selectorExpanded = { dropdown.isOpenFor(HAND_KEY) }
         visibilityButton = addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY), layout.visibilityButton) { openVisibility() })
-        visibilityButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TOOLTIP))
+        visibilityButton.setTooltip(Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TOOLTIP)))
         soundsButton = addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SOUNDS), layout.soundsButton) { session.openReplaySounds(this) })
-        soundsButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SOUNDS_TOOLTIP))
+        soundsButton.setTooltip(Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SOUNDS_TOOLTIP)))
         listButton = layout.listToggle?.let { bounds ->
             addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_LIST), bounds) { listOpen = !listOpen })
         }
@@ -220,13 +221,13 @@ internal class HistoryReplayScreen(
                 settlementCard.collapsed = true
             },
         )
-        settlementHideButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_HIDE_TOOLTIP))
+        settlementHideButton.setTooltip(Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_HIDE_TOOLTIP)))
         settlementShowButton = addRenderableWidget(
             button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT), HistoryScreenLayout.Bounds(0, 0, SETTLEMENT_BUTTON_WIDTH, SETTLEMENT_BUTTON_HEIGHT)) {
                 settlementCard.collapsed = false
             },
         )
-        settlementShowButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_SHOW_TOOLTIP))
+        settlementShowButton.setTooltip(Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_SHOW_TOOLTIP)))
         settlementHideButton.visible = false
         settlementShowButton.visible = false
         fullscreenButton = addRenderableWidget(button(Component.empty(), layout.fullscreenToggle) { toggleFullscreen() })
@@ -404,7 +405,7 @@ internal class HistoryReplayScreen(
         fullscreenButton.icon = if (fullscreen) PixelIcon.FULLSCREEN_EXIT else PixelIcon.FULLSCREEN_ENTER
         val fullscreenLabel = Component.translatable(if (fullscreen) MinecraftHistoryScreenKeys.REPLAY_EXIT_FULLSCREEN else MinecraftHistoryScreenKeys.REPLAY_FULLSCREEN)
         fullscreenButton.message = fullscreenLabel
-        fullscreenButton.tooltip = Tooltip.create(ControlTooltip.description(fullscreenLabel))
+        fullscreenButton.setTooltip(Tooltip.create(ControlTooltip.description(fullscreenLabel)))
         val labels = listOf(
             MinecraftHistoryScreenKeys.REPLAY_FIRST,
             MinecraftHistoryScreenKeys.REPLAY_PREVIOUS,
@@ -414,15 +415,17 @@ internal class HistoryReplayScreen(
         )
         controlButtons.forEachIndexed { index, button ->
             button.message = Component.translatable(labels[index])
-            button.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(labels[index])))
+            button.setTooltip(Tooltip.create(ControlTooltip.description(Component.translatable(labels[index]))))
         }
         val speeds = HistoryReplaySpeed.entries
         speedButton.message = speedText(playback.speed)
-        speedButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED),
-                labels = speeds.map(::speedText),
-                currentIndex = speeds.indexOf(playback.speed),
+        speedButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED),
+                    labels = speeds.map(::speedText),
+                    currentIndex = speeds.indexOf(playback.speed),
+                ),
             ),
         )
         // 下一步的牌面還沒載入時沿用上一步的玩家，按鈕不會短暫停用。
@@ -433,19 +436,23 @@ internal class HistoryReplayScreen(
         viewButton.message = viewText(state, tableScene.viewSeat)
         viewButton.active = players.isNotEmpty()
         val seats = viewSeats(state)
-        viewButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW),
-                labels = seats.map { viewText(state, it) },
-                currentIndex = seats.indexOf(tableScene.viewSeat),
+        viewButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW),
+                    labels = seats.map { viewText(state, it) },
+                    currentIndex = seats.indexOf(tableScene.viewSeat),
+                ),
             ),
         )
         handButton.message = Component.translatable(HAND_KEYS[if (tableScene.handsOpen) 1 else 0])
-        handButton.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_HAND),
-                labels = HAND_KEYS.map { Component.translatable(it) },
-                currentIndex = if (tableScene.handsOpen) 1 else 0,
+        handButton.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_HAND),
+                    labels = HAND_KEYS.map { Component.translatable(it) },
+                    currentIndex = if (tableScene.handsOpen) 1 else 0,
+                ),
             ),
         )
         listButton?.outlined = listOpen
@@ -1137,7 +1144,7 @@ internal class HistoryReplayScreen(
         }
         if (settlementCard.mouseScrolled(mouseX, mouseY, amount)) return true
         if (isOverScene(mouseX, mouseY) && tableScene.viewSeat != null) {
-            if (hasControlDown()) tableScene.tiltBy(amount) else tableScene.zoomBy(amount)
+            if (isControlHeld()) tableScene.tiltBy(amount) else tableScene.zoomBy(amount)
             return true
         }
         if (isOverScene(mouseX, mouseY)) {

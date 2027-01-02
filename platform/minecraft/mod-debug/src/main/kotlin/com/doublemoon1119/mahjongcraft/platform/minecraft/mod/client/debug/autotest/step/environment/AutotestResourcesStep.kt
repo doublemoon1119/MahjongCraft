@@ -3,9 +3,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.createDetached
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.lacksBlockModel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.lacksItemModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugDataPackFolders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.acceptsNothing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.isBlockLootTableMissing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.loadedItemTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.loadedRecipeIngredients
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -18,7 +23,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.locale.Language
 import net.minecraft.server.packs.resources.ResourceManager
-import net.minecraft.world.item.Items
 import net.minecraft.world.item.crafting.Ingredient
 import java.io.File
 import java.nio.file.Files
@@ -49,14 +53,13 @@ internal object AutotestResourcesStep : AutotestStep {
      */
     private fun checkModels(context: AutotestContext) {
         val client = context.client
-        val missing = client.modelManager.missingModel
         val items = BuiltInRegistries.ITEM.filter { BuiltInRegistries.ITEM.getKey(it).namespace == NAMESPACE }
-        val itemsWithoutModel = items.filter { client.itemRenderer.itemModelShaper.getItemModel(it) === missing }
+        val itemsWithoutModel = items.filter { lacksItemModel(client, it) }
             .map { BuiltInRegistries.ITEM.getKey(it).toString() }
         context.check("All ${items.size} items have models", itemsWithoutModel.isEmpty(), itemsWithoutModel.joinToString().ifEmpty { null })
         val states = BuiltInRegistries.BLOCK.filter { BuiltInRegistries.BLOCK.getKey(it).namespace == NAMESPACE }
             .flatMap { it.stateDefinition.possibleStates }
-        val statesWithoutModel = states.filter { client.blockRenderer.blockModelShaper.getBlockModel(it) === missing }.map(Any::toString)
+        val statesWithoutModel = states.filter { lacksBlockModel(client, it) }.map(Any::toString)
         context.check("All ${states.size} block states have models", statesWithoutModel.isEmpty(), statesWithoutModel.joinToString().ifEmpty { null })
     }
 
@@ -70,7 +73,7 @@ internal object AutotestResourcesStep : AutotestStep {
         val level = client.level ?: return
         val types = BuiltInRegistries.ENTITY_TYPE.filter { BuiltInRegistries.ENTITY_TYPE.getKey(it).namespace == NAMESPACE }
         val withoutRenderer = types.filter { type ->
-            val entity = type.create(level) ?: return@filter false
+            val entity = type.createDetached(level) ?: return@filter false
             try {
                 runCatching { client.entityRenderDispatcher.getRenderer(entity) }.getOrNull() == null
             } finally {
@@ -102,7 +105,7 @@ internal object AutotestResourcesStep : AutotestStep {
             files = dataFileIds(resources, DebugDataPackFolders.ADVANCEMENTS),
             isLoaded = loadedAdvancements::contains,
         )
-        val loadedTags = BuiltInRegistries.ITEM.tagNames.toList().map { it.location }.toSet()
+        val loadedTags = loadedItemTags()
         checkDataFiles(context, label = "item tags", files = dataFileIds(resources, DebugDataPackFolders.ITEM_TAGS), isLoaded = loadedTags::contains)
         val blocks = BuiltInRegistries.BLOCK.filter { BuiltInRegistries.BLOCK.getKey(it).namespace == NAMESPACE }
         val withoutLoot = blocks.filter { block -> isBlockLootTableMissing(server, block) }.map { BuiltInRegistries.BLOCK.getKey(it).toString() }
@@ -113,8 +116,6 @@ internal object AutotestResourcesStep : AutotestStep {
      * 本 mod 每個配方的每一格材料，都至少有一種物品能放入。
      *
      * - 配方引用的標籤不存在或是空的時，原版照樣載入配方，那一格卻沒有物品符合，配方永遠做不出來。
-     * - 有形配方的空格不算材料。
-     * - Forge 會把空標籤顯示成屏障方塊，所以屏障不算能放入的物品。
      *
      * @param context 步驟環境。
      * @param recipeIngredients 伺服器載入的配方與它的材料格。
@@ -122,7 +123,7 @@ internal object AutotestResourcesStep : AutotestStep {
     private fun checkRecipeIngredients(context: AutotestContext, recipeIngredients: Map<Identifier, List<Ingredient>>) {
         val modRecipes = recipeIngredients.filterKeys { it.namespace == NAMESPACE }
         val unusable = modRecipes.mapNotNull { (id, ingredients) ->
-            val emptySlots = ingredients.count { ingredient -> !ingredient.isEmpty && ingredient.items.none { !it.`is`(Items.BARRIER) } }
+            val emptySlots = ingredients.count(Ingredient::acceptsNothing)
             if (emptySlots == 0) null else "$id ($emptySlots slot(s))"
         }
         context.check(

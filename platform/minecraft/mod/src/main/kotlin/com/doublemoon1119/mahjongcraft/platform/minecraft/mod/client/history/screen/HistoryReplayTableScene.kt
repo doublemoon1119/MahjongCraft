@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.registeredSound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -855,7 +856,7 @@ internal class HistoryReplayTableScene(
     private fun playSound(sound: HistoryReplaySound) {
         if (!session.replaySounds.isOn(sound.category)) return
         if (sound.category == HistoryReplaySoundCategory.WIN_EFFECT && !session.replayVisibility.winEffect) return
-        val event = Identifier.tryParse(sound.soundId)?.let(BuiltInRegistries.SOUND_EVENT::get) ?: return
+        val event = Identifier.tryParse(sound.soundId)?.let(::registeredSound) ?: return
         Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(event, sound.pitch, sound.volume))
     }
 

@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
@@ -54,7 +56,7 @@ class AiCharacterSnapshotSender internal constructor(
     }
 
     override fun sendAuthorized(player: ServerPlayer, tableId: Uuid, source: Any): Boolean {
-        check(player.server.isSameThread) { "Character delivery requires the server thread" }
+        check(player.gameServer.isSameThread) { "Character delivery requires the server thread" }
         val state = persistence.characterSnapshot() ?: return true
         val metadata = state.characters
         val game = state.authoritative.games[tableId]
@@ -67,7 +69,7 @@ class AiCharacterSnapshotSender internal constructor(
         val references = players.keys.mapNotNull { member ->
             val actor = bindings.find(tableId, member)?.entity ?: identities[member]
                 ?.takeIf { it.sourceId == SeatedParticipantSources.WORLD_ENTITY }
-                ?.let { player.serverLevel().getEntity(it.subjectId.toJavaUuid()) }
+                ?.let { player.serverWorld.getEntity(it.subjectId.toJavaUuid()) }
             actor?.takeIf { !it.isRemoved && it.level() === player.level() && player in TrackingPlayers.of(it) }
                 ?.let { member to it.uuid.toKotlinUuid() }
         }.toMap()

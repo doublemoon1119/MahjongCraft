@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresenter
@@ -44,11 +45,11 @@ class EntityTableStatusPresenter(
         val existing = displays.firstOrNull()
         if (existing != null) {
             existing.show(presentation.content, presentation.tableFacing)
-            existing.moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+            existing.placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         } else {
             val display = MahjongTableStatusEntity(type = ModEntities.mahjongTableStatus, world = world).apply {
                 show(presentation.content, presentation.tableFacing)
-                moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+                placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 assignToTable(presentation.tableId, presentation.matchId)
             }
             if (!spawnGateway.spawn(world, display, "table-status", presentation.tableId)) {

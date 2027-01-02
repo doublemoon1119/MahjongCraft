@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isShiftHeld
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /**
@@ -27,7 +27,7 @@ internal object HistoryPaging {
      *
      * @return 按住 Shift 時為 true。
      */
-    fun jumpsToEnd(): Boolean = Screen.hasShiftDown()
+    fun jumpsToEnd(): Boolean = isShiftHeld()
 
     /**
      * 建立翻頁按鈕的提示：點擊與按住 Shift 點擊的操作，查詢中或冷卻中時再加一行黃字。

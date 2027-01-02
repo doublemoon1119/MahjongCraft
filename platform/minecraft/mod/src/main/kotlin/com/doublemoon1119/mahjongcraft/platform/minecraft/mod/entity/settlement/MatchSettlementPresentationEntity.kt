@@ -129,7 +129,7 @@ class MatchSettlementPresentationEntity(
         MatchSettlementRevealOrder.FIRST_TO_LAST -> players.sortedBy(MatchSettlementPlayerSnapshot::finalRank)
     }
 
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     override fun isPushable(): Boolean = false
 

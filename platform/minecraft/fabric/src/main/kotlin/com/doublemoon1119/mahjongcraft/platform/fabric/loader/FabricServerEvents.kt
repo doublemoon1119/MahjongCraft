@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.enqueueTickTask
 import com.mojang.brigadier.CommandDispatcher
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents
@@ -15,7 +16,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.TickTask
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -63,12 +63,12 @@ object FabricServerEvents : ServerEvents {
      */
     override fun onPlayerDisconnect(listener: (ServerPlayer) -> Unit) {
         ServerPlayConnectionEvents.DISCONNECT.register { handler, server ->
-            if (server.isSameThread) listener(handler.player) else server.tell(TickTask(server.tickCount) { listener(handler.player) })
+            if (server.isSameThread) listener(handler.player) else server.enqueueTickTask { listener(handler.player) }
         }
     }
 
     override fun onChunkLoad(listener: (ServerLevel, LevelChunk) -> Unit) {
-        ServerChunkEvents.CHUNK_LOAD.register(listener)
+        registerChunkLoad(listener)
     }
 
     override fun onChunkUnload(listener: (ServerLevel, LevelChunk) -> Unit) {

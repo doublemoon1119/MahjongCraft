@@ -14,9 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
 
 /**
  * 牌譜回放的設定子頁，例如可見性與音效：每列左邊是名稱、右邊是選擇器，改了立即生效，可以用標題列分段。
@@ -161,7 +159,7 @@ internal abstract class HistoryReplaySettingsScreen(
         selectors.forEach { (row, selector) ->
             selector.message = row.options[row.current()]
             selector.active = row.lockedReason == null
-            selector.tooltip = Tooltip.create(tooltip(row))
+            selector.setTooltip(Tooltip.create(tooltip(row)))
         }
         resetButton?.active = !isDefault
         VerticalScrollbar.render(context, layout.scrollbarLeft, rowScrolling.scrollbar())
@@ -182,9 +180,7 @@ internal abstract class HistoryReplaySettingsScreen(
     override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
+    override val hidesTooltips: Boolean get() = dropdown.isOpen
 
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true

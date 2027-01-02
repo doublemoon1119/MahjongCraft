@@ -3,6 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockYLimit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.isSolidObstacle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.lowestBlockY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.sendTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatCollisionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatEnvironment
 import net.minecraft.core.BlockPos
@@ -122,9 +127,9 @@ internal class VehicleSeatEnvironment : SeatEnvironment<ServerLevel, Entity, Veh
         pitch: Float,
     ): Boolean {
         if (rider is ServerPlayer) {
-            rider.teleportTo(world, x, y, z, yaw, pitch)
+            rider.sendTo(world, x, y, z, yaw, pitch)
         } else if (rider.level() === world) {
-            rider.moveTo(x, y, z, yaw, pitch)
+            rider.placeAt(x, y, z, yaw, pitch)
         } else {
             return false
         }
@@ -154,7 +159,7 @@ internal class VehicleSeatEnvironment : SeatEnvironment<ServerLevel, Entity, Veh
             val body = AABB(x - halfWidth, y, z - halfWidth, x + halfWidth, y + rider.bbHeight, z + halfWidth)
             val minimum = BlockPos.containing(body.minX - CHUNK_MARGIN, y - SUPPORT_DEPTH, body.minZ - CHUNK_MARGIN)
             val maximum = BlockPos.containing(body.maxX + CHUNK_MARGIN, body.maxY, body.maxZ + CHUNK_MARGIN)
-            if (minimum.y < world.minBuildHeight || maximum.y >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(body)) return false
+            if (minimum.y < world.lowestBlockY || maximum.y >= world.blockYLimit || !world.worldBorder.isWithinBounds(body)) return false
             for (chunkX in (minimum.x shr 4)..(maximum.x shr 4)) {
                 for (chunkZ in (minimum.z shr 4)..(maximum.z shr 4)) {
                     if (!world.chunkSource.hasChunk(chunkX, chunkZ)) return false
@@ -165,7 +170,7 @@ internal class VehicleSeatEnvironment : SeatEnvironment<ServerLevel, Entity, Veh
                     SeatCollisionPolicy.blocks(
                         removed = it.isRemoved,
                         spectator = it.isSpectator,
-                        physical = it is LivingEntity || it.canBeCollidedWith(),
+                        physical = it is LivingEntity || it.isSolidObstacle,
                     ) &&
                         !SeatCollisionScope.ignores(rider, it)
                 }.isNotEmpty()

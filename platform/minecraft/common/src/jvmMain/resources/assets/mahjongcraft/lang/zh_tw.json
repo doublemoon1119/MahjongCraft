@@ -70,7 +70,7 @@
   "item.mahjongcraft.white_mahjong_ruler": "白色牌尺",
   "item.mahjongcraft.yellow_mahjong_ruler": "黃色牌尺",
   "itemGroup.mahjongcraft.main": "MahjongCraft",
-  "key.category.mahjongcraft": "MahjongCraft",
+  "key.category.mahjongcraft.main": "MahjongCraft",
   "key.mahjongcraft.open_client_config": "開啟客戶端設定",
   "key.mahjongcraft.open_guide": "開啟如何開始",
   "key.mahjongcraft.open_handbook": "開啟麻將手冊",

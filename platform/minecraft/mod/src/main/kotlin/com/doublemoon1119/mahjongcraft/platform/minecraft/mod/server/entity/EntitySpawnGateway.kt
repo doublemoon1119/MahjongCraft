@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.managedVenueOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import java.util.concurrent.atomic.AtomicReference
@@ -44,7 +45,7 @@ class EntitySpawnGateway(
         val serverIsOnThread = world.server.isSameThread
         val context = "source=$source tableId=${tableId ?: "none"} entity=${entity.javaClass.name} id=${entity.id} " +
             "uuid=${entity.uuid} thread=${Thread.currentThread().name} serverIsOnThread=$serverIsOnThread " +
-            "world=${world.dimension().location()}"
+            "world=${world.dimension().keyId}"
         check(serverIsOnThread) { "Entity spawn attempted off server thread: $context" }
         val spawnContext = SpawnContext(source, tableId, entity.id, entity.uuid.toString(), Thread.currentThread().name)
         val existingSpawn = activeSpawn.get()

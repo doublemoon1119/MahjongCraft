@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "MMM",
+    " M "
+  ],
+  "key": {
+    "M": "#c:concretes",
+    "C": "#minecraft:wool_carpets"
+  },
+  "result": {
+    "id": "mahjongcraft:concrete_mahjong_table",
+    "count": 1
+  }
+}

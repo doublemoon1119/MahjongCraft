@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Exha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.RoundOutcomeDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandToRun
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto
@@ -16,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -203,7 +204,7 @@ class GameEventChatNotifierTest {
      * @receiver 要搜尋 hover 的文字。
      * @return 直接或巢狀 hover 的內容。未找到時為 `null`。
      */
-    private fun Component.hoverDetails(): Component? = style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT)
+    private fun Component.hoverDetails(): Component? = style.hoverEvent?.shownText
         ?: siblings.firstNotNullOfOrNull { it.hoverDetails() }
 
     /** 帶提示與歷史入口的終局訊息，每位玩家一行。 */
@@ -215,7 +216,7 @@ class GameEventChatNotifierTest {
             historyCommand = command,
         ) { id, _ -> id.toString().take(4) }
         val label = message.siblings.last()
-        assertEquals(command, label.style.clickEvent?.value)
+        assertEquals(command, label.style.clickEvent?.commandToRun)
         val details = requireNotNull(label.hoverDetails())
         val hintCount = details.descendants().count { (it.contents as? TranslatableContents)?.key == "mahjongcraft.history_screen.open_hint" }
         assertEquals(1, hintCount)

@@ -1,18 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.createFreshWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.createCreativeWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.leaveWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.openExistingWorld
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
-import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
-import net.minecraft.world.Difficulty
-import net.minecraft.world.level.GameRules
-import net.minecraft.world.level.GameType
-import net.minecraft.world.level.LevelSettings
-import net.minecraft.world.level.WorldDataConfiguration
 import net.minecraft.world.level.levelgen.WorldOptions
 import net.minecraft.world.level.levelgen.presets.WorldPresets
 
@@ -35,15 +29,7 @@ internal object AutotestWorld {
         val storage = client.levelSource
         if (storage.levelExists(levelId)) storage.createAccess(levelId).use { it.deleteLevel() }
         val returnScreen = TitleScreen()
-        val settings = LevelSettings(levelId, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, GameRules(), WorldDataConfiguration.DEFAULT)
-        createFreshWorld(
-            client = client,
-            levelId = levelId,
-            settings = settings,
-            options = WorldOptions(SEED, false, false),
-            dimensions = { registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions() },
-            returnScreen = returnScreen,
-        )
+        createCreativeWorld(client = client, levelId = levelId, options = WorldOptions(SEED, false, false), preset = WorldPresets.FLAT, returnScreen = returnScreen)
         return returnScreen
     }
 
@@ -53,7 +39,6 @@ internal object AutotestWorld {
      * @param client 目前客戶端。
      */
     fun saveAndQuit(client: Minecraft) {
-        client.level?.disconnect()
         leaveWorld(client, Component.translatable("menu.savingLevel"))
         client.setScreen(TitleScreen())
     }

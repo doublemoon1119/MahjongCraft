@@ -221,7 +221,7 @@ internal abstract class SearchableRowsScreen<T>(
     }
 
     override fun onClose() {
-        minecraft?.setScreen(parent)
+        gameClient?.setScreen(parent)
     }
 
     override fun isPauseScreen(): Boolean = false

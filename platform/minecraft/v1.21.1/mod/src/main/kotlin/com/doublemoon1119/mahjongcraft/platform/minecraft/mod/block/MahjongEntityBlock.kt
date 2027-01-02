@@ -1,7 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
 
 import com.mojang.serialization.MapCodec
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.level.Level
+import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.BaseEntityBlock
+import net.minecraft.world.level.block.state.BlockState
 
 /**
  * 本 mod 帶方塊實體的方塊的基底。
@@ -16,4 +22,39 @@ abstract class MahjongEntityBlock(properties: Properties) : BaseEntityBlock(prop
     private val blockCodec: MapCodec<MahjongEntityBlock> = MapCodec.unit(this)
 
     final override fun codec(): MapCodec<out BaseEntityBlock> = blockCodec
+
+    /** 鄰居改變時，含水的方塊排程水流更新。 */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    final override fun updateShape(
+        state: BlockState,
+        direction: Direction,
+        neighborState: BlockState,
+        world: LevelAccessor,
+        pos: BlockPos,
+        neighborPos: BlockPos,
+    ): BlockState {
+        state.scheduleWaterTickIfWaterlogged(world, pos)
+        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
+    }
+
+    /**
+     * 伺服器上這一格變成其他方塊時呼叫。這一格有方塊實體時，方塊實體仍然存在，可以讀取資料。預設不做任何事。
+     *
+     * @param state 原本的方塊狀態。
+     * @param world 所在世界。
+     * @param pos 方塊位置。
+     */
+    protected open fun beforeReplaced(state: BlockState, world: ServerLevel, pos: BlockPos) = Unit
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    final override fun onRemove(
+        state: BlockState,
+        world: Level,
+        pos: BlockPos,
+        newState: BlockState,
+        moved: Boolean,
+    ) {
+        if (state.block !== newState.block && world is ServerLevel) beforeReplaced(state, world, pos)
+        super.onRemove(state, world, pos, newState, moved)
+    }
 }

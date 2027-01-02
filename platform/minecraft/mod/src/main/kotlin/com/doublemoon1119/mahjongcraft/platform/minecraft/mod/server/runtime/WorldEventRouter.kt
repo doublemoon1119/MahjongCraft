@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
@@ -50,8 +51,8 @@ class WorldEventRouter(private val holder: WorldRuntimeHolder) {
         events.onServerStopped { server -> dispatchLifecycle(server = server, event = WorldLifecycleEvent.STOPPED) }
         events.onServerTickStart { server -> holder.findOwnedBy(server)?.let { it.events.fireTickStart(server, it::admits) } }
         events.onServerTickEnd { server -> holder.findOwnedBy(server)?.let { it.events.fireTickEnd(server, it::admits) } }
-        events.onPlayerJoin { player -> holder.findOwnedBy(player.server)?.let { it.events.firePlayerJoin(player, it::admits) } }
-        events.onPlayerDisconnect { player -> holder.findOwnedBy(player.server)?.let { it.events.firePlayerDisconnect(player, it::admits) } }
+        events.onPlayerJoin { player -> holder.findOwnedBy(player.gameServer)?.let { it.events.firePlayerJoin(player, it::admits) } }
+        events.onPlayerDisconnect { player -> holder.findOwnedBy(player.gameServer)?.let { it.events.firePlayerDisconnect(player, it::admits) } }
         events.onChunkLoad { level, chunk -> holder.findOwnedBy(level.server)?.let { it.events.fireChunkLoad(level, chunk, it::admits) } }
         events.onChunkUnload { level, chunk -> holder.findOwnedBy(level.server)?.let { it.events.fireChunkUnload(level, chunk, it::admits) } }
         events.onEntityLoad { entity, level -> holder.findOwnedBy(level.server)?.let { it.events.fireEntityLoad(entity, level, it::admits) } }
@@ -59,8 +60,8 @@ class WorldEventRouter(private val holder: WorldRuntimeHolder) {
         events.onBlockEntityLoad { blockEntity, level ->
             holder.findOwnedBy(level.server)?.let { it.events.fireBlockEntityLoad(blockEntity, level, it::admits) }
         }
-        events.onStartTracking { entity, player -> holder.findOwnedBy(player.server)?.let { it.events.fireStartTracking(entity, player, it::admits) } }
-        events.onStopTracking { entity, player -> holder.findOwnedBy(player.server)?.let { it.events.fireStopTracking(entity, player, it::admits) } }
+        events.onStartTracking { entity, player -> holder.findOwnedBy(player.gameServer)?.let { it.events.fireStartTracking(entity, player, it::admits) } }
+        events.onStopTracking { entity, player -> holder.findOwnedBy(player.gameServer)?.let { it.events.fireStopTracking(entity, player, it::admits) } }
         events.onBeforePlayerBreakBlock(::beforePlayerBreakBlock)
         events.onAfterPlayerBreakBlock { level, player, pos, state, blockEntity ->
             holder.findOwnedBy(level.server)?.let { it.events.fireAfterPlayerBreakBlock(level, player, pos, state, blockEntity, it::admits) }

@@ -55,10 +55,10 @@ internal class HandbookEntryButton(
         if (!context.drawButtonImage(button = this, alpha = alpha)) {
             val originalMessage = message
             try {
-                message = Component.empty()
+                setMessage(Component.empty())
                 super.renderContents(context, mouseX, mouseY, delta)
             } finally {
-                message = originalMessage
+                setMessage(originalMessage)
             }
         }
         val textRenderer = Minecraft.getInstance().font
@@ -72,11 +72,13 @@ internal class HandbookEntryButton(
         if (truncated != descriptionTruncated) {
             descriptionTruncated = truncated
             val grayDescription = description.copy().withStyle(ChatFormatting.GRAY)
-            tooltip = when {
-                requirement != null -> Tooltip.create(requirement.copy().withStyle(ChatFormatting.YELLOW).append("\n").append(grayDescription))
-                truncated -> Tooltip.create(grayDescription)
-                else -> null
-            }
+            setTooltip(
+                tooltip = when {
+                    requirement != null -> Tooltip.create(requirement.copy().withStyle(ChatFormatting.YELLOW).append("\n").append(grayDescription))
+                    truncated -> Tooltip.create(grayDescription)
+                    else -> null
+                },
+            )
         }
     }
 

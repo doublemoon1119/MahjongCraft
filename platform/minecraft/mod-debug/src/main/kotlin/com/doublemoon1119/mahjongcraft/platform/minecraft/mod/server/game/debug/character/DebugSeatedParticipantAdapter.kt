@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
@@ -33,9 +34,9 @@ internal object DebugSeatedParticipantAdapter {
 
     /** 只描述與驗證，不在辨識時接管或改動世界。 */
     val PARTICIPANT: RoomParticipantProvider = object : RoomParticipantProvider {
-        override fun describe(entity: Entity): RoomParticipant? = if (entity is ArmorStand && TAG in entity.tags) RoomParticipant(CHARACTER, strategyKey(entity.tags)) else null
+        override fun describe(entity: Entity): RoomParticipant? = if (entity is ArmorStand && TAG in entity.commandTags) RoomParticipant(CHARACTER, strategyKey(entity.commandTags)) else null
 
-        override fun canJoin(entity: Entity, hostId: Uuid): Boolean = authorized(entity.tags, hostId)
+        override fun canJoin(entity: Entity, hostId: Uuid): Boolean = authorized(entity.commandTags, hostId)
     }
 
     /**

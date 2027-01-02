@@ -738,7 +738,9 @@ A theme is a resource pack whose `pack.mcmeta` has a `mahjongcraft_theme` object
 {
   "pack": {
     "pack_format": 15,
-    "supported_formats": [15, 34],
+    "supported_formats": [15, 84],
+    "min_format": 15,
+    "max_format": 84,
     "description": "My theme"
   },
   "mahjongcraft_theme": {}

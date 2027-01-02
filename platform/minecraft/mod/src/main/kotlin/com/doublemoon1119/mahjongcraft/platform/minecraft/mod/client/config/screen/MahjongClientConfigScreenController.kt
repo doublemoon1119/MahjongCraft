@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.modKeyMapping
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
@@ -70,27 +71,21 @@ class MahjongClientConfigScreenController(
         if (registered) return
         registered = true
         openKey = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftClientConfigScreenKeys.OPEN_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.value,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftClientConfigScreenKeys.OPEN_KEY,
+                keyCode = InputConstants.UNKNOWN.value,
             ),
         )
         historyKeyBinding = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftClientConfigScreenKeys.OPEN_HISTORY_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.value,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftClientConfigScreenKeys.OPEN_HISTORY_KEY,
+                keyCode = InputConstants.UNKNOWN.value,
             ),
         )
         ruleCatalogueKeyBinding = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftClientConfigScreenKeys.OPEN_RULE_CATALOGUE_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.value,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftClientConfigScreenKeys.OPEN_RULE_CATALOGUE_KEY,
+                keyCode = InputConstants.UNKNOWN.value,
             ),
         )
         events.onClientTickEnd(::tick)

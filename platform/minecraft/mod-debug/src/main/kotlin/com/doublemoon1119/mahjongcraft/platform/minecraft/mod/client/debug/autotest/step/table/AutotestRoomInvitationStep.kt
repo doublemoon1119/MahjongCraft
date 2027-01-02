@@ -19,21 +19,23 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.botRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restorePlayerRoom
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.chatScreenWith
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.clickMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandToRun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstacle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.core.Direction
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.resources.ResourceKey
@@ -112,7 +114,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
 
         // 點在角落，確認整張卡片都能點擊。
         val seat = screenButtons().first { it.message.usesKey(MinecraftRoomScreenKeys.INVITE) }
-        val clicked = client.screen?.mouseClicked(seat.x + 1.0, seat.y + 1.0, 0) == true
+        val clicked = client.screen?.pressMouseButton(seat.x + 1.0, seat.y + 1.0, 0) == true
         if (!check("The corner of a vacant seat is clicked", clicked)) return false
         if (!check("The vacant seat opens the list of players", waitForScreen("RoomInviteScreen"))) return false
         val listed = waitUntil { activeButtons(MinecraftRoomScreenKeys.INVITE_SEND) == BOT_NAMES.size }
@@ -161,7 +163,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
         if (!teleport(x = FAR_X, y = GROUND_Y, z = FAR_Z, yaw = 0f, pitch = 0f)) return false
         val invitation = receiveInvitation(host) ?: return false
         check("The invitation offers to join without teleporting", invitation.hasKey(MinecraftMessageKeys.ROOM_INVITATION_JOIN))
-        client.setScreen(ChatScreen(""))
+        client.setScreen(chatScreenWith(""))
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("message", keepChat = true)
         if (!click(invitation)) return false
@@ -240,11 +242,11 @@ internal object AutotestRoomInvitationStep : AutotestStep {
      * @return 找到按鈕並點擊時為 true。
      */
     private fun AutotestContext.click(invitation: Component): Boolean {
-        val style = invitation.visit({ style, _ -> Optional.of(style).filter { it.clickEvent?.action == ClickEvent.Action.RUN_COMMAND } }, Style.EMPTY).orElse(null)
+        val style = invitation.visit({ style, _ -> Optional.of(style).filter { it.clickEvent?.commandToRun != null } }, Style.EMPTY).orElse(null)
         if (!check("The invitation has a button", style != null)) return false
-        val chat = ChatScreen("")
+        val chat = chatScreenWith("")
         client.setScreen(chat)
-        val clicked = chat.handleComponentClicked(style)
+        val clicked = chat.clickMessage(style)
         client.setScreen(null)
         return check("The button of the invitation is clicked", clicked)
     }

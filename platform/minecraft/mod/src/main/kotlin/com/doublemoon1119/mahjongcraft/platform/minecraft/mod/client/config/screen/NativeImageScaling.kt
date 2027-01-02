@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.copyPixelFrom
 import com.mojang.blaze3d.platform.NativeImage
 
 /**
@@ -23,7 +24,7 @@ internal fun NativeImage.scaled(
 ): NativeImage {
     val result = NativeImage(width, height, false)
     for (y in 0 until height) {
-        for (x in 0 until width) result.setPixelRGBA(x, y, getPixelRGBA(sourceX + x * sourceWidth / width, sourceY + y * sourceHeight / height))
+        for (x in 0 until width) result.copyPixelFrom(this, sourceX + x * sourceWidth / width, sourceY + y * sourceHeight / height, x, y)
     }
     return result
 }

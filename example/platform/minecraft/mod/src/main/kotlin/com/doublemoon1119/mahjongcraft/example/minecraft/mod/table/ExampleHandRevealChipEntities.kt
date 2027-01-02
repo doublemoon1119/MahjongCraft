@@ -26,6 +26,7 @@ object ExampleHandRevealChipEntities {
             id = resourceId(ExampleMinecraftPresentationIds.HAND_REVEAL_CHIP_KIND),
             factory = {
                 ExampleEntityTypes.create(
+                    id = resourceId(ExampleMinecraftPresentationIds.HAND_REVEAL_CHIP_KIND),
                     factory = ::ExampleHandRevealChipEntity,
                     width = dimensions.width.toFloat(),
                     height = dimensions.height.toFloat(),

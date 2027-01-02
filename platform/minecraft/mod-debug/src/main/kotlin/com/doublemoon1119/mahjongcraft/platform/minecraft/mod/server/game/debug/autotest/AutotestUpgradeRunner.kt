@@ -1,6 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
@@ -17,8 +22,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +54,8 @@ import kotlin.uuid.Uuid
  *
  * - 只在帶 [PHASE_PROPERTY] 的專用伺服器上執行，由 `autotestUpgradeCreate` 與 `autotestUpgradeCheck` 任務啟動，與一般的伺服器自動測試分開。
  * - `create`：機器人放下一張牌桌、開房、補滿 AI，坐莊開局並停在等它出牌；再把麻將牌與每種點棒放進一個箱子與它的背包。
- *   記下這一場的進度與物品內容後關機，關機時原版保存地圖與玩家資料。
- * - `check`：開機時立刻讀出那一場，再確認牌桌方塊、這一場保存的房間成員與進度、MahjongCraft 的資料仍有載入，以及箱子與重新加入的機器人背包中每一格的牌面與面額，
+ *   另外產生一場打完的牌譜，並替機器人加入一場對局數據。記下這一場的進度、物品內容、牌譜與對局數據後關機，關機時原版保存地圖與玩家資料。
+ * - `check`：開機時立刻讀出那一場，再確認牌桌方塊、這一場保存的房間成員與進度、MahjongCraft 的資料仍有載入，箱子與重新加入的機器人背包中每一格的牌面與面額，以及牌譜與對局數據，
  *   都與建立時相同。
  * - 每一段把檢查寫成報告（[AutotestUpgradeReport]），遇到沒通過的檢查就停下並關機；判定在伺服器程序結束後由驗收任務依報告進行。
  *
@@ -65,6 +73,10 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
     /** 第一次開啟的存檔服務。還沒開啟或已清理時為 null。 */
     @Volatile
     private var world: WorldEntryServices? = null
+
+    /** 第一次開啟的存檔的牌譜生成。還沒開啟時為 null。 */
+    @Volatile
+    private var historyGeneration: HistoryGenerationController? = null
 
     /** 這一段的測試工作。還沒開始時為 null。 */
     @Volatile
@@ -102,9 +114,11 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
      * 記下第一次開啟的存檔服務，存檔清理時取消測試工作。
      *
      * @param runtime 正在組裝的存檔執行環境。
+     * @param generation 這次存檔的牌譜生成。
      */
-    fun attachWorld(runtime: WorldRuntime) {
+    fun attachWorld(runtime: WorldRuntime, generation: HistoryGenerationController) {
         if (!runtime.server.isDedicatedServer || world != null) return
+        historyGeneration = generation
         world = runtime.services
         runtime.resources.onReleased {
             stopping = true
@@ -130,7 +144,7 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
         logger.info("Upgrade test {} phase started for run {}", phase, runId)
         job = CoroutineScope(SupervisorJob() + (server as Executor).asCoroutineDispatcher()).launch {
             try {
-                if (phase == PHASE_CREATE) context.create(server, services) else context.verify(server)
+                if (phase == PHASE_CREATE) context.create(server, services) else context.verify(server, services)
                 finished = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -155,6 +169,10 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
      */
     private suspend fun AutotestServerContext.create(server: MinecraftServer, services: WorldEntryServices) {
         val bot = AutotestBotPlayer.join(server, BOT_NAME)
+        val archive = generateArchive(services) ?: return
+        val statistics = services.matchStatistics.store
+        if (!check("The statistics database is attached", statistics != null) || statistics == null) return
+        statistics.importCompleted(listOf(completedMatch(bot.playerId())))
         val table = AutotestServerTable(rule = RULE, botName = BOT_NAME, position = TABLE_POSITION, seedNumbers = listOf(SEED_NUMBER))
         val tableId = table.place(bot)
         if (!check("$BOT_NAME places a table", tableId != null) || tableId == null) return
@@ -210,6 +228,8 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
             chest = AutotestUpgradeChest(x = CHEST_POSITION.x, y = CHEST_POSITION.y, z = CHEST_POSITION.z, items = chestItems),
             botName = BOT_NAME,
             inventory = inventoryItems,
+            archive = archive,
+            statistics = describeStatistics(statistics, bot.playerId()),
         )
         // 讀回剛放進的內容，確認放進的就是要升級的值，而不是讀不到時的預設值。
         check("The chest holds the placed items", read(chestContainer(server), chestItems) == chestItems)
@@ -217,11 +237,52 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
     }
 
     /**
-     * 檢查那一段：比對開機時讀出的那一場、牌桌方塊、箱子，以及機器人重新加入後的背包。
+     * 產生一場打完的牌譜並等它封存。
+     *
+     * @param services 這次開啟的存檔服務。
+     * @return 封存的牌譜。沒有封存時為 null，並已記下沒通過的檢查。
+     */
+    private suspend fun AutotestServerContext.generateArchive(services: WorldEntryServices): AutotestUpgradeArchive? {
+        val generation = checkNotNull(historyGeneration) { "The upgrade test has no history generation" }
+        val started = generation.startFixture(HistoryFixtures.RIICHI_PON_RIICHI_IPPATSU_TSUMO)
+        val progress = (started as? HistoryGenerationStartResult.Started)?.let { generation.awaitBatchFinished(it.batchId) }
+        val matchId = progress?.archivedMatchIds?.singleOrNull()
+        if (!check("A finished match is archived", matchId != null, "start $started, progress $progress") || matchId == null) return null
+        val bytes = readArchive(services, matchId)
+        if (!check("The archived match has a replay", bytes != null) || bytes == null) return null
+        return AutotestUpgradeArchive(matchId = matchId, replayBytes = bytes)
+    }
+
+    /**
+     * 讀取一場牌譜保存的大小。
+     *
+     * @param services 這次開啟的存檔服務。
+     * @param matchId 對局識別碼。
+     * @return 牌譜大小。牌譜資料庫中沒有這一場時為 null。
+     */
+    private suspend fun readArchive(services: WorldEntryServices, matchId: String): Long? {
+        val writer = services.historyWriter
+        val sessionId = writer.currentSessionId ?: return null
+        val receipt = writer.generationReceipt(setOf(Uuid.parse(matchId)), sessionId)
+        return (receipt as? HistoryManagementResult.Success)?.value?.replayBytes?.get(matchId)
+    }
+
+    /**
+     * 以文字列出玩家在測試規則的全部對局數據。
+     *
+     * @param statistics 對局數據的資料庫。
+     * @param playerId 玩家。
+     * @return 對局數據的文字。
+     */
+    private suspend fun describeStatistics(statistics: MatchStatisticsStore, playerId: Uuid): String = statistics.readStatistics(playerId, PlayerStatisticsQuery(RULE)).toString()
+
+    /**
+     * 檢查那一段：比對開機時讀出的那一場、牌桌方塊、箱子、機器人重新加入後的背包，以及牌譜與對局數據。
      *
      * @param server 目前伺服器。
+     * @param services 這次開啟的存檔服務。
      */
-    private fun AutotestServerContext.verify(server: MinecraftServer) {
+    private suspend fun AutotestServerContext.verify(server: MinecraftServer, services: WorldEntryServices) {
         val created = runCatching { readCreated(server) }
         val failure = created.exceptionOrNull()
         if (!check("The created world's report is readable", failure == null, failure?.message)) return
@@ -253,6 +314,10 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
         val bot = AutotestBotPlayer.join(server, expected.botName)
         val found = read(bot.inventory, expected.inventory)
         check("${expected.botName}'s inventory keeps its faces and denominations", found == expected.inventory, "found $found")
+        val replayBytes = readArchive(services, expected.archive.matchId)
+        check("The finished match keeps its replay", replayBytes == expected.archive.replayBytes, "before ${expected.archive.replayBytes}, after $replayBytes")
+        val statistics = services.matchStatistics.store?.let { describeStatistics(it, bot.playerId()) }
+        check("${expected.botName}'s match data is unchanged", statistics == expected.statistics, "before ${expected.statistics}, after $statistics")
     }
 
     /**
@@ -383,6 +448,30 @@ internal class AutotestUpgradeRunner(private val koin: Koin, private val phase: 
         private val INVENTORY_ITEMS: List<AutotestUpgradeItem> = listOf(
             AutotestUpgradeItem(slot = 0, kind = AutotestUpgradeItem.TILE, value = STANDARD_TILE_ASSET_KEYS[22]),
             AutotestUpgradeItem(slot = 1, kind = AutotestUpgradeItem.STICK, value = MahjongScoringStickDenomination.entries.last().name),
+        )
+
+        /**
+         * 一場四人對局的對局數據，玩家是第一名。
+         *
+         * @param playerId 玩家。
+         * @return 對局數據。
+         */
+        private fun completedMatch(playerId: Uuid) = CompletedMatchStatistics(
+            matchId = Uuid.random(),
+            ruleModuleId = RULE,
+            endedAtEpochMillis = 1_767_225_600_000,
+            playerCount = 4,
+            roundCount = 8,
+            players = listOf(
+                element = PlayerMatchStatistics(
+                    playerId = playerId,
+                    wonRoundCount = 3,
+                    selfDrawnRoundCount = 1,
+                    dealtInRoundCount = 2,
+                    finalRank = 1,
+                    finalScore = 41_000,
+                ),
+            ),
         )
 
         /** 報告的 JSON 格式。讀取時忽略較新版本多出的欄位。 */

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
@@ -34,7 +35,7 @@ class ReachableMahjongTableResolver(
      * @return 玩家可互動且已載入的麻將桌。
      */
     internal fun findReachable(player: ServerPlayer): List<LocatedMahjongTable> {
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val dimensionId = world.dimensionId
         val chunkX = player.blockX shr CHUNK_COORDINATE_SHIFT
         val chunkZ = player.blockZ shr CHUNK_COORDINATE_SHIFT
@@ -59,7 +60,7 @@ class ReachableMahjongTableResolver(
      * @return 符合位置與距離條件的桌子。否則為 null。
      */
     internal fun resolve(player: ServerPlayer, pos: BlockPos): LocatedMahjongTable? {
-        val table = MahjongTableLookup.find(player.serverLevel(), pos) ?: return null
+        val table = MahjongTableLookup.find(player.serverWorld, pos) ?: return null
         return table.takeIf { distanceTo(player, pos) <= reachDistanceFor(player) }
     }
 

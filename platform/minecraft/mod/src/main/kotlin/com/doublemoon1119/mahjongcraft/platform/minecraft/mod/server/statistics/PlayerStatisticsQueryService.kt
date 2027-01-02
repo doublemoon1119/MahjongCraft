@@ -29,6 +29,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import kotlinx.coroutines.flow.map
@@ -187,8 +190,8 @@ class PlayerStatisticsQueryService(
         val viewer = StatisticsViewer(
             playerId = reply.playerId,
             name = player.gameProfile.name,
-            isAdmin = player.hasPermissions(ADMIN_PERMISSION_LEVEL),
-            worldIsShared = player.server.isPublished || automationTreatsWorldAsShared,
+            isAdmin = player.hasOperatorLevel(ADMIN_PERMISSION_LEVEL),
+            worldIsShared = player.gameServer.isPublished || automationTreatsWorldAsShared,
         )
         execution.launch(
             principalId = reply.playerId,
@@ -214,11 +217,11 @@ class PlayerStatisticsQueryService(
     private fun announce(player: ServerPlayer, conditions: StatisticsConditionsDto) {
         val ruleModuleId = conditions.ruleModuleId ?: return
         val message = StatisticsShareMessage.text(
-            playerName = player.displayName ?: player.name,
+            playerName = player.shownName,
             ruleName = ruleNames.nameText(ruleModuleId),
             command = StatisticsShareMessage.command(player.uuid.toKotlinUuid(), ruleModuleId, conditions),
         )
-        player.server.playerList.broadcastSystemMessage(message, false)
+        player.gameServer.playerList.broadcastSystemMessage(message, false)
     }
 
     /**

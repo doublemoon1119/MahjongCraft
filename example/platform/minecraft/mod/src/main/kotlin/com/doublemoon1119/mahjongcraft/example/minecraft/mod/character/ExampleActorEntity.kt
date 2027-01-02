@@ -1,20 +1,19 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleActorControl
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleArmorStand
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.dropsEntityItems
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.readUuid
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.writeUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import net.minecraft.core.Rotations
 import net.minecraft.nbt.CompoundTag
-import net.minecraft.world.InteractionHand
-import net.minecraft.world.InteractionResult
 import net.minecraft.world.damagesource.DamageSource
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.level.GameRules
 import net.minecraft.world.level.Level
-import net.minecraft.world.phys.Vec3
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -25,7 +24,7 @@ import kotlin.uuid.toKotlinUuid
  * @param type 原生實體類型。
  * @param world 所屬世界。
  */
-class ExampleActorEntity(type: EntityType<out ArmorStand>, world: Level) : ArmorStand(type, world) {
+class ExampleActorEntity(type: EntityType<out ArmorStand>, world: Level) : ExampleArmorStand(type, world) {
     /** 放置者只用於伺服器授權，不以名稱替代身分，也不需送到客戶端。 */
     var ownerId: Uuid? = null
         internal set
@@ -52,36 +51,27 @@ class ExampleActorEntity(type: EntityType<out ArmorStand>, world: Level) : Armor
     /** 讓世界人偶接受正常指向互動，供座位物品及命名牌使用。 */
     override fun isPickable(): Boolean = !isRemoved
 
-    /** 不提供裝備編輯。命名牌仍可沿物品的互動流程命名。 */
-    override fun interactAt(
-        player: Player,
-        hitPos: Vec3,
-        hand: InteractionHand,
-    ): InteractionResult = InteractionResult.PASS
-
     /** 未借用時放置者可以左鍵收回人偶，借用中不接受破壞。 */
-    override fun hurt(source: DamageSource, amount: Float): Boolean {
+    override fun takeDamage(source: DamageSource): Boolean {
         val player = source.entity as? Player ?: return false
         if (level().isClientSide || source.directEntity !== player || control.isActive || isRemoved) return false
         if (player.isSpectator || !player.abilities.mayBuild || !level().mayInteract(player, blockPosition())) return false
         if (ownerId != player.uuid.toKotlinUuid()) return false
         stopRiding()
         discard()
-        if (!player.abilities.instabuild && level().gameRules.getBoolean(GameRules.RULE_DOENTITYDROPS)) spawnAtLocation(ItemStack(ExampleActors.item))
+        if (!player.abilities.instabuild && level().dropsEntityItems) dropItem(ItemStack(ExampleActors.item))
         return true
     }
 
     /** 保存放置者，借用期間的暫時姿態仍以接管前狀態保存。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
-        super.addAdditionalSaveData(nbt)
-        ownerId?.let { nbt.putUUID(OWNER_KEY, it.toJavaUuid()) }
+    override fun writeData(nbt: CompoundTag) {
+        ownerId?.let { nbt.writeUuid(OWNER_KEY, it.toJavaUuid()) }
         control.savedState?.writeOriginal(nbt)
     }
 
     /** 缺少或無效的放置者保持未授權，不推測或重新指定主人。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        super.readAdditionalSaveData(nbt)
-        ownerId = if (nbt.hasUUID(OWNER_KEY)) nbt.getUUID(OWNER_KEY).toKotlinUuid() else null
+    override fun readData(nbt: CompoundTag) {
+        ownerId = nbt.readUuid(OWNER_KEY)?.toKotlinUuid()
         setShowArms(true)
     }
 
@@ -104,11 +94,7 @@ class ExampleActorEntity(type: EntityType<out ArmorStand>, world: Level) : Armor
      * - 伺服器與客戶端都會執行，不必等下一次 tick。
      * - 不加入世界、不執行 tick 的預覽模型，也能在場景讓它乘坐座位時坐下。
      */
-    override fun startRiding(vehicle: Entity, force: Boolean): Boolean {
-        val started = super.startRiding(vehicle, force)
-        if (started) updateSittingPose()
-        return started
-    }
+    override fun onStartedRiding() = updateSittingPose()
 
     /** 離開座位時立即恢復站姿，預覽模型離開場景座位後也不會維持坐姿。 */
     override fun removeVehicle() {

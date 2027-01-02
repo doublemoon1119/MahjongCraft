@@ -9,13 +9,16 @@ import java.io.InputStream
 import java.nio.file.Path
 
 /**
- * 建立讀寫指定資料夾的存檔資料管理器。
+ * 建立讀寫指定世界的存檔資料管理器。
  *
- * @param directory 存放資料檔案的資料夾。
+ * @param worldDirectory 世界存檔目錄。
  * @param fixer 讀取舊資料時使用的資料修正器。
  * @return 存檔資料管理器。
  */
-fun dimensionDataStorage(directory: Path, fixer: DataFixer): DimensionDataStorage = DimensionDataStorage(directory.toFile(), fixer)
+fun dimensionDataStorage(worldDirectory: Path, fixer: DataFixer): DimensionDataStorage = DimensionDataStorage(worldDirectory.resolve("data").toFile(), fixer)
+
+/** 立即寫出所有待保存的資料，寫完才返回。 */
+fun SavedDataStorage.saveNow() = save()
 
 /**
  * 把存檔資料直接寫進指定檔案。

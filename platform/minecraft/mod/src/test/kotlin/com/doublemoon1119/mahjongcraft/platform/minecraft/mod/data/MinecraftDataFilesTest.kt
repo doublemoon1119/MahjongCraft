@@ -17,9 +17,7 @@ class MinecraftDataFilesTest {
     @Test
     fun `dice recipe combines a bone block and pip dyes`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/mahjong_dice.json")
-        val ingredients = recipe.getValue("ingredients").jsonArray.map { ingredient ->
-            ingredient.jsonObject.getValue("item").jsonPrimitive.content
-        }
+        val ingredients = recipe.getValue("ingredients").jsonArray.map { it.ingredientText() }
         val result = recipe.getValue("result").jsonObject
 
         assertEquals("minecraft:crafting_shapeless", recipe.getValue("type").jsonPrimitive.content)
@@ -39,10 +37,10 @@ class MinecraftDataFilesTest {
 
         assertEquals("minecraft:crafting_shaped", recipe.getValue("type").jsonPrimitive.content)
         assertEquals(listOf(" D ", "BBB"), recipe.getValue("pattern").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals("minecraft:bone", recipe.keyEntry("B").getValue("item").jsonPrimitive.content)
+        assertEquals("minecraft:bone", recipe.keyEntry("B"))
         assertEquals(
             expected = listOf("minecraft:red_dye", "minecraft:black_dye"),
-            actual = recipe.getValue("key").jsonObject.getValue("D").jsonArray.map { it.jsonObject.getValue("item").jsonPrimitive.content },
+            actual = recipe.getValue("key").jsonObject.getValue("D").jsonArray.map { it.ingredientText() },
         )
         assertEquals("mahjongcraft:mahjong_scoring_stick", recipe.resultItem())
         assertEquals(6, recipe.resultCount())
@@ -68,8 +66,8 @@ class MinecraftDataFilesTest {
 
         assertEquals("minecraft:crafting_shaped", recipe.getValue("type").jsonPrimitive.content)
         assertEquals(listOf("SSS", "F F"), recipe.getValue("pattern").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals("minecraft:wooden_slabs", recipe.keyEntry("S").getValue("tag").jsonPrimitive.content)
-        assertEquals("minecraft:wooden_fences", recipe.keyEntry("F").getValue("tag").jsonPrimitive.content)
+        assertEquals("#minecraft:wooden_slabs", recipe.keyEntry("S"))
+        assertEquals("#minecraft:wooden_fences", recipe.keyEntry("F"))
         assertEquals("mahjongcraft:wooden_mahjong_stool", recipe.resultItem())
         assertEquals(2, recipe.resultCount())
     }
@@ -78,9 +76,7 @@ class MinecraftDataFilesTest {
     @Test
     fun `plastic stool recipe combines red dye and scaffolding`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/plastic_mahjong_stool.json")
-        val ingredients = recipe.getValue("ingredients").jsonArray.mapTo(mutableSetOf()) { ingredient ->
-            ingredient.jsonObject.getValue("item").jsonPrimitive.content
-        }
+        val ingredients = recipe.getValue("ingredients").jsonArray.mapTo(mutableSetOf()) { it.ingredientText() }
 
         assertEquals("minecraft:crafting_shapeless", recipe.getValue("type").jsonPrimitive.content)
         assertEquals(setOf("minecraft:red_dye", "minecraft:scaffolding"), ingredients)
@@ -89,13 +85,12 @@ class MinecraftDataFilesTest {
     }
 
     /**
-     * 讀取有形配方指定符號的 ingredient。
+     * 讀取有形配方指定符號的材料。
      *
      * @param symbol 配方 key 中的符號。
-     * @return 對應的 ingredient JSON object。
+     * @return 材料的文字，見 [ingredientText]。
      */
-    private fun JsonObject.keyEntry(symbol: String): JsonObject = getValue("key").jsonObject
-        .getValue(symbol).jsonObject
+    private fun JsonObject.keyEntry(symbol: String): String = getValue("key").jsonObject.getValue(symbol).ingredientText()
 
     /**
      * 讀取配方輸出的物品 ID。
@@ -121,9 +116,9 @@ class MinecraftDataFilesTest {
         val result = recipe.getValue("result").jsonObject
 
         assertEquals(listOf(" BM", "DBM", " BM"), assertIs<JsonArray>(recipe["pattern"]).map { it.jsonPrimitive.content })
-        assertEquals("minecraft:bone", key.getValue("B").jsonObject.getValue("item").jsonPrimitive.content)
-        assertEquals("minecraft:bamboo", key.getValue("M").jsonObject.getValue("item").jsonPrimitive.content)
-        assertEquals(DataPackLayout.DYE_TAG, key.getValue("D").jsonObject.getValue("tag").jsonPrimitive.content)
+        assertEquals("minecraft:bone", key.getValue("B").ingredientText())
+        assertEquals("minecraft:bamboo", key.getValue("M").ingredientText())
+        assertEquals("#${DataPackLayout.DYE_TAG}", key.getValue("D").ingredientText())
         assertEquals("mahjongcraft:mahjong_tile", result.getValue(DataPackLayout.RECIPE_RESULT_ITEM).jsonPrimitive.content)
         assertEquals(32, result.getValue("count").jsonPrimitive.content.toInt())
     }

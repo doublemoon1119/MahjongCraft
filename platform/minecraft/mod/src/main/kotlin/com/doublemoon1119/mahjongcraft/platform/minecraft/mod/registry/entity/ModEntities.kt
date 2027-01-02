@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import net.minecraft.core.registries.Registries
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 
 /** MahjongCraft 實體型別的集中登記點。各型別在 [register] 登記完成後才能讀取。 */
@@ -172,234 +173,193 @@ object ModEntities {
      * @param registrar 寫入登記表的方式。
      */
     fun register(registrar: ModRegistrar) {
-        mahjongBotEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_bot"),
-        ) {
+        mahjongBotEntry = registrar.registerEntityType(
+            path = "mahjong_bot",
+            factory = ::MahjongBotEntity,
+            width = MahjongBotEntity.WIDTH,
+            height = MahjongBotEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+            saveable = false,
+        )
+        mahjongSoundTimelineEntry = registrar.registerEntityType(
+            path = "sound_timeline",
+            factory = ::MahjongSoundTimelineEntity,
+            width = MahjongSoundTimelineEntity.SIZE,
+            height = MahjongSoundTimelineEntity.SIZE,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        mahjongDiceEntry = registrar.registerEntityType(
+            path = "mahjong_dice",
+            factory = ::MahjongDiceEntity,
+            width = MahjongDiceEntity.SIZE,
+            height = MahjongDiceEntity.SIZE,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        diceRollPresentationEntry = registrar.registerEntityType(
+            path = "dice_roll_presentation",
+            factory = ::DiceRollPresentationEntity,
+            width = DiceRollPresentationEntity.WIDTH,
+            height = DiceRollPresentationEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        mahjongTileEntry = registrar.registerEntityType(
+            path = "mahjong_tile",
+            factory = ::MahjongTileEntity,
+            width = MahjongTileEntity.TILE_WIDTH,
+            height = MahjongTileEntity.TILE_HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        tablePropTileEntry = registrar.registerEntityType(
+            path = "table_prop_tile",
+            factory = ::TablePropTileEntity,
+            width = BuiltInTablePropDefinitions.FACE_UP_TILE.dimensions.depth.toFloat(),
+            height = BuiltInTablePropDefinitions.FACE_UP_TILE.dimensions.height.toFloat(),
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        mahjongTileSelectionConfirmEntry = registrar.registerEntityType(
+            path = "tile_selection_confirm",
+            factory = ::MahjongTileSelectionConfirmEntity,
+            width = MahjongTileSelectionConfirmEntity.WIDTH,
+            height = MahjongTileSelectionConfirmEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        mahjongScoringStickEntry = registrar.registerEntityType(
+            path = "mahjong_scoring_stick",
+            factory = ::MahjongScoringStickEntity,
+            width = MahjongScoringStickEntity.STICK_WIDTH,
+            height = MahjongScoringStickEntity.STICK_HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        mahjongRulerEntry = registrar.registerEntityType(
+            path = MahjongRulerColor.BASE_ITEM_PATH,
+            factory = ::MahjongRulerEntity,
+            width = MahjongRulerDimensions.LENGTH.toFloat(),
+            height = MahjongRulerDimensions.BROAD_SIDE.toFloat(),
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        mahjongRoundInfoEntry = registrar.registerEntityType(
+            path = "round_info",
+            factory = ::MahjongRoundInfoEntity,
+            width = MahjongRoundInfoEntity.WIDTH,
+            height = MahjongRoundInfoEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 10,
+        )
+        mahjongTableStatusEntry = registrar.registerEntityType(
+            path = "table_status",
+            factory = ::MahjongTableStatusEntity,
+            width = MahjongTableStatusEntity.WIDTH,
+            height = MahjongTableStatusEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 10,
+        )
+        mahjongPlayerInfoEntry = registrar.registerEntityType(
+            path = "player_info",
+            factory = ::MahjongPlayerInfoEntity,
+            width = MahjongPlayerInfoEntity.WIDTH,
+            height = MahjongPlayerInfoEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 10,
+        )
+        mahjongLobbyInfoEntry = registrar.registerEntityType(
+            path = "lobby_info",
+            factory = ::MahjongLobbyInfoEntity,
+            width = MahjongLobbyInfoEntity.WIDTH,
+            height = MahjongLobbyInfoEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        winCelebrationEffectEntry = registrar.registerEntityType(
+            path = "win_celebration_effect",
+            factory = ::WinCelebrationEffectEntity,
+            width = WinCelebrationEffectEntity.WIDTH,
+            height = WinCelebrationEffectEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+            updateInterval = 1,
+        )
+        winCelebrationShowcaseEntry = registrar.registerEntityType(
+            path = "win_celebration_showcase",
+            factory = ::WinCelebrationShowcaseEntity,
+            width = WinCelebrationShowcaseEntity.WIDTH,
+            height = WinCelebrationShowcaseEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        exhaustiveDrawSettlementPresentationEntry = registrar.registerEntityType(
+            path = "exhaustive_draw_settlement_presentation",
+            factory = ::ExhaustiveDrawSettlementPresentationEntity,
+            width = ExhaustiveDrawSettlementPresentationEntity.WIDTH,
+            height = ExhaustiveDrawSettlementPresentationEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        winSettlementPresentationEntry = registrar.registerEntityType(
+            path = "win_settlement_presentation",
+            factory = ::WinSettlementPresentationEntity,
+            width = WinSettlementPresentationEntity.WIDTH,
+            height = WinSettlementPresentationEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        matchSettlementPresentationEntry = registrar.registerEntityType(
+            path = "match_settlement_presentation",
+            factory = ::MatchSettlementPresentationEntity,
+            width = MatchSettlementPresentationEntity.WIDTH,
+            height = MatchSettlementPresentationEntity.HEIGHT,
+            trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
+            updateInterval = 1,
+        )
+        mahjongStoolSeatEntry = registrar.registerEntityType(
+            path = "mahjong_stool_seat",
+            factory = ::MahjongStoolSeatEntity,
+            width = MahjongStoolSeatGeometry.SEAT_SIZE,
+            height = MahjongStoolSeatGeometry.SEAT_SIZE,
+            // 與原版的船相同，讓看得到乘客的玩家也看得到座位
+            trackingRangeChunks = 10,
+            updateInterval = 10,
+        )
+    }
+
+    /**
+     * 登記一種實體，各參數的意義與 [MahjongEntityTypes.create] 相同。
+     *
+     * @param path 實體的登記路徑。
+     * @param factory 建立實體的函式。
+     * @param width 碰撞箱寬度。
+     * @param height 碰撞箱高度。
+     * @param trackingRangeChunks 玩家在幾個區塊內會看到這個實體。
+     * @param updateInterval 每幾個 tick 把位置與資料送給客戶端一次。
+     * @param saveable 是否隨區塊寫入存檔。
+     * @return 登記完成後可讀取實體型別的項目。
+     */
+    private fun <T : Entity> ModRegistrar.registerEntityType(
+        path: String,
+        factory: EntityType.EntityFactory<T>,
+        width: Float,
+        height: Float,
+        trackingRangeChunks: Int,
+        updateInterval: Int,
+        saveable: Boolean = true,
+    ): RegisteredEntry<EntityType<T>> {
+        val id = resourceId(MinecraftModMetadata.MOD_ID, path)
+        return register(registry = Registries.ENTITY_TYPE, id = id) {
             MahjongEntityTypes.create(
-                factory = ::MahjongBotEntity,
-                width = MahjongBotEntity.WIDTH,
-                height = MahjongBotEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-                saveable = false,
-            )
-        }
-        mahjongSoundTimelineEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "sound_timeline"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongSoundTimelineEntity,
-                width = MahjongSoundTimelineEntity.SIZE,
-                height = MahjongSoundTimelineEntity.SIZE,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        mahjongDiceEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_dice"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongDiceEntity,
-                width = MahjongDiceEntity.SIZE,
-                height = MahjongDiceEntity.SIZE,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        diceRollPresentationEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "dice_roll_presentation"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::DiceRollPresentationEntity,
-                width = DiceRollPresentationEntity.WIDTH,
-                height = DiceRollPresentationEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        mahjongTileEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_tile"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongTileEntity,
-                width = MahjongTileEntity.TILE_WIDTH,
-                height = MahjongTileEntity.TILE_HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        tablePropTileEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "table_prop_tile"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::TablePropTileEntity,
-                width = BuiltInTablePropDefinitions.FACE_UP_TILE.dimensions.depth.toFloat(),
-                height = BuiltInTablePropDefinitions.FACE_UP_TILE.dimensions.height.toFloat(),
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        mahjongTileSelectionConfirmEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "tile_selection_confirm"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongTileSelectionConfirmEntity,
-                width = MahjongTileSelectionConfirmEntity.WIDTH,
-                height = MahjongTileSelectionConfirmEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        mahjongScoringStickEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_scoring_stick"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongScoringStickEntity,
-                width = MahjongScoringStickEntity.STICK_WIDTH,
-                height = MahjongScoringStickEntity.STICK_HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        mahjongRulerEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, MahjongRulerColor.BASE_ITEM_PATH),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongRulerEntity,
-                width = MahjongRulerDimensions.LENGTH.toFloat(),
-                height = MahjongRulerDimensions.BROAD_SIDE.toFloat(),
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        mahjongRoundInfoEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "round_info"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongRoundInfoEntity,
-                width = MahjongRoundInfoEntity.WIDTH,
-                height = MahjongRoundInfoEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 10,
-            )
-        }
-        mahjongTableStatusEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "table_status"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongTableStatusEntity,
-                width = MahjongTableStatusEntity.WIDTH,
-                height = MahjongTableStatusEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 10,
-            )
-        }
-        mahjongPlayerInfoEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "player_info"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongPlayerInfoEntity,
-                width = MahjongPlayerInfoEntity.WIDTH,
-                height = MahjongPlayerInfoEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 10,
-            )
-        }
-        mahjongLobbyInfoEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "lobby_info"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongLobbyInfoEntity,
-                width = MahjongLobbyInfoEntity.WIDTH,
-                height = MahjongLobbyInfoEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        winCelebrationEffectEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "win_celebration_effect"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::WinCelebrationEffectEntity,
-                width = WinCelebrationEffectEntity.WIDTH,
-                height = WinCelebrationEffectEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
-                updateInterval = 1,
-            )
-        }
-        winCelebrationShowcaseEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "win_celebration_showcase"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::WinCelebrationShowcaseEntity,
-                width = WinCelebrationShowcaseEntity.WIDTH,
-                height = WinCelebrationShowcaseEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        exhaustiveDrawSettlementPresentationEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "exhaustive_draw_settlement_presentation"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::ExhaustiveDrawSettlementPresentationEntity,
-                width = ExhaustiveDrawSettlementPresentationEntity.WIDTH,
-                height = ExhaustiveDrawSettlementPresentationEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        winSettlementPresentationEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "win_settlement_presentation"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::WinSettlementPresentationEntity,
-                width = WinSettlementPresentationEntity.WIDTH,
-                height = WinSettlementPresentationEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        matchSettlementPresentationEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "match_settlement_presentation"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MatchSettlementPresentationEntity,
-                width = MatchSettlementPresentationEntity.WIDTH,
-                height = MatchSettlementPresentationEntity.HEIGHT,
-                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
-                updateInterval = 1,
-            )
-        }
-        mahjongStoolSeatEntry = registrar.register(
-            registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_stool_seat"),
-        ) {
-            MahjongEntityTypes.create(
-                factory = ::MahjongStoolSeatEntity,
-                width = MahjongStoolSeatGeometry.SEAT_SIZE,
-                height = MahjongStoolSeatGeometry.SEAT_SIZE,
-                // 與原版的船相同，讓看得到乘客的玩家也看得到座位
-                trackingRangeChunks = 10,
-                updateInterval = 10,
+                id = id,
+                factory = factory,
+                width = width,
+                height = height,
+                trackingRangeChunks = trackingRangeChunks,
+                updateInterval = updateInterval,
+                saveable = saveable,
             )
         }
     }

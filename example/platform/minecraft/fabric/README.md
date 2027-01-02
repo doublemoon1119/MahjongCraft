@@ -1,8 +1,9 @@
 # Shared Fabric Example
 
 These are the Fabric example sources shared by every Minecraft version. Each version's Fabric example, the
-[Fabric 1.20.1 example](../v1.20.1/fabric/README.md) and the [Fabric 1.21.1 example](../v1.21.1/fabric/README.md),
-compiles them with its own files and packages the result. This is not a Gradle project.
+[Fabric 1.20.1 example](../v1.20.1/fabric/README.md), the [Fabric 1.21.1 example](../v1.21.1/fabric/README.md) and
+the [Fabric 26.1.2 example](../v26.1.2/fabric/README.md), compiles them with its own files and packages the
+result. This is not a Gradle project.
 
 The result is the independently packaged example mod, with ID `mahjongcraft_example`.
 It depends on MahjongCraft and combines the two example libraries into its own JAR.
@@ -12,8 +13,9 @@ The entrypoints load the platform-independent pairing rule and its shared Minecr
 What the example registers is listed in the [shared Minecraft example code](../mod/README.md);
 these sources only decide how to register it on Fabric.
 The main initializer writes the chair, bench, cushion, actor, three Mahjong tables and creative tab
-to the registries as soon as it runs, through
-[`FabricExampleRegistrar.kt`](src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/FabricExampleRegistrar.kt).
+to the registries as soon as it runs, through `FabricExampleRegistrar.kt`:
+[one file for 1.20.1 and 1.21.1](../fabric-v1.20.1-v1.21.1/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/FabricExampleRegistrar.kt)
+and [one for 26.1.2](../v26.1.2/fabric/src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/FabricExampleRegistrar.kt).
 It also adds the actor attributes, the actor-on-cushion interaction and the public game-event listeners.
 The client initializer registers furniture, actor and hand-reveal chip renderers; a separate client
 extension registers preview factories. The dedicated server does not load either client entrypoint.

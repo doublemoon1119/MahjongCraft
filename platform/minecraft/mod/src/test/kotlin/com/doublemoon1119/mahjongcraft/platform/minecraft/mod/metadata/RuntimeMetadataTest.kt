@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.runningMinecraftVersion
 import net.minecraft.SharedConstants
 import java.nio.file.Path
 import kotlin.test.BeforeTest
@@ -22,7 +23,7 @@ class RuntimeMetadataTest {
 
         assertEquals("1.2.3", metadata.modVersion)
         assertEquals(
-            expected = "MahjongCraft 1.2.3 (TestLoader, Minecraft ${SharedConstants.getCurrentVersion().name}) initialized.",
+            expected = "MahjongCraft 1.2.3 (TestLoader, Minecraft $runningMinecraftVersion) initialized.",
             actual = metadata.initializationMessage(),
         )
     }

@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.event
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.hasOperatorLevel
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.showTextOnHover
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleEventMessageKeys
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
@@ -17,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.TableLoca
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.v0.GameEventContexts
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.server.MinecraftServer
@@ -67,10 +68,10 @@ object ExampleGameEventChat {
         } catch (_: IllegalStateException) {
             return
         }
-        val recipients = administratorRecipients(server.playerList.players) { it.hasPermissions(2) }
+        val recipients = administratorRecipients(server.playerList.players) { it.hasOperatorLevel(2) }
         if (recipients.isEmpty()) return
         val text = message(server)
-        recipients.forEach { player -> player.displayClientMessage(text.copy(), false) }
+        recipients.forEach { player -> player.sendSystemMessage(text.copy()) }
     }
 
     /** 建立對局開始事件文字。 */
@@ -127,7 +128,7 @@ object ExampleGameEventChat {
      */
     internal fun eventMessage(summary: Component, details: Component): MutableComponent {
         val style = Style.EMPTY.withColor(ChatFormatting.AQUA)
-            .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, details))
+            .withHoverEvent(showTextOnHover(details))
         return Component.literal("[").setStyle(style)
             .append(summary.copy().setStyle(style))
             .append(Component.literal("]").setStyle(style))

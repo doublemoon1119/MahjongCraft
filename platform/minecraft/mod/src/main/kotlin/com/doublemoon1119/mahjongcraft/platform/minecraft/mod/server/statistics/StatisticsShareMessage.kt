@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.runCommandOnClick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import kotlin.uuid.Uuid
 
@@ -31,7 +31,7 @@ internal object StatisticsShareMessage {
         bracketedInteractiveLabel(
             label = Component.translatable(MinecraftMessageKeys.STATISTICS_SHARED_VIEW),
             hoverText = Component.translatable(MinecraftMessageKeys.STATISTICS_SHARED_HINT),
-            clickEvent = ClickEvent(ClickEvent.Action.RUN_COMMAND, command),
+            clickEvent = runCommandOnClick(command),
             color = ChatFormatting.GREEN,
         ),
     )

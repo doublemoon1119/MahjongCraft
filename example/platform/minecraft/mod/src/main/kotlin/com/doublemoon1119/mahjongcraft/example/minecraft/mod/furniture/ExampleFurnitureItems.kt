@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.itemProperties
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.item.Item
@@ -21,7 +22,7 @@ object ExampleFurnitureItems {
         registrar.register(
             registry = Registries.ITEM,
             id = resourceId(ExampleFurnitureIds.CUSHION),
-            factory = { ExampleCushionItem(Item.Properties().stacksTo(16)) },
+            factory = { ExampleCushionItem(itemProperties(resourceId(ExampleFurnitureIds.CUSHION)).stacksTo(16)) },
             onRegistered = { cushion = it },
         )
     }

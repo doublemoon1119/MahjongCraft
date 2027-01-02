@@ -15,8 +15,8 @@ class MahjongTableDataFilesTest {
     fun `wooden table recipe uses the vanilla planks tag`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/wooden_mahjong_table.json")
 
-        assertEquals("minecraft:planks", recipe.keyEntry("P")["tag"]?.jsonPrimitive?.content)
-        assertEquals("minecraft:wool_carpets", recipe.keyEntry("C")["tag"]?.jsonPrimitive?.content)
+        assertEquals("#minecraft:planks", recipe.keyEntry("P"))
+        assertEquals("#minecraft:wool_carpets", recipe.keyEntry("C"))
         assertEquals("mahjongcraft:wooden_mahjong_table", recipe.resultItem())
     }
 
@@ -25,18 +25,18 @@ class MahjongTableDataFilesTest {
     fun `concrete table recipe uses the version concrete tag`() {
         val recipe = loadJson("/${DataPackLayout.RECIPES}/concrete_mahjong_table.json")
 
-        assertEquals(DataPackLayout.CONCRETE_TAG, recipe.keyEntry("M")["tag"]?.jsonPrimitive?.content)
-        assertEquals("minecraft:wool_carpets", recipe.keyEntry("C")["tag"]?.jsonPrimitive?.content)
+        assertEquals("#${DataPackLayout.CONCRETE_TAG}", recipe.keyEntry("M"))
+        assertEquals("#minecraft:wool_carpets", recipe.keyEntry("C"))
         assertEquals("mahjongcraft:concrete_mahjong_table", recipe.resultItem())
     }
 
     /**
-     * 讀取配方指定符號的 ingredient 物件。
+     * 讀取配方指定符號的材料。
      *
      * @param symbol 配方 key 中的符號。
-     * @return 對應的 ingredient JSON object。
+     * @return 材料的文字，見 [ingredientText]。
      */
-    private fun JsonObject.keyEntry(symbol: String): JsonObject = getValue("key").jsonObject.getValue(symbol).jsonObject
+    private fun JsonObject.keyEntry(symbol: String): String = getValue("key").jsonObject.getValue(symbol).ingredientText()
 
     /**
      * 讀取配方輸出的 item ID。

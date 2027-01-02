@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableStructure
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.nearestDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
@@ -346,7 +347,7 @@ internal object GuideScenes {
     internal fun stools(seats: List<SeatGeometry>): List<GuideSceneBlock> {
         val stool = ModBlocks.woodenMahjongStool as MahjongStoolBlock
         return seats.map { seat ->
-            val towardTable = Direction.getNearest(TABLE_CENTER - seat.x, 0.0, TABLE_CENTER - seat.z)
+            val towardTable = nearestDirection(TABLE_CENTER - seat.x, 0.0, TABLE_CENTER - seat.z)
             GuideSceneBlock(
                 state = stool.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, towardTable),
                 position = BlockPos(floor(seat.x).toInt(), 0, floor(seat.z).toInt()),

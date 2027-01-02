@@ -49,6 +49,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
@@ -218,7 +220,7 @@ class DebugPresentationCommand(
     private fun previewShowcase(source: CommandSourceStack, isTsumo: Boolean, cues: List<String>, initialElapsedTicks: Int = 0): Int {
         if (cues.any { showcaseRegistry.find(it) == null }) return COMMAND_FAILURE
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
             playerBlockY = player.blockPosition().y,
@@ -281,7 +283,7 @@ class DebugPresentationCommand(
     private fun previewMeldShowcase(source: CommandSourceStack, cues: List<String>): Int {
         if (cues.any { showcaseRegistry.find(it) == null }) return COMMAND_FAILURE
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
             playerBlockY = player.blockPosition().y,
@@ -483,7 +485,7 @@ class DebugPresentationCommand(
         val previewMeldTiles = List(meldCount) { meldIndex ->
             List(DebugPreviewDefaults.MELD_TILE_COUNT) { tileIndex ->
                 tilePreviewSupport.spawnFreeTile(
-                    world = player.serverLevel(),
+                    world = player.serverWorld,
                     placement = layout.handPlacement(handSize = DebugPreviewDefaults.RULE_CONFIG.initialHandSize, tileIndex = tileIndex),
                     pose = MahjongTilePose.FACE_UP,
                     assetKey = previewAssets[(meldIndex * DebugPreviewDefaults.MELD_TILE_COUNT + tileIndex) % previewAssets.size],
@@ -502,7 +504,7 @@ class DebugPresentationCommand(
         }
         layout.meldPlacements(previewMelds).forEach { (tileId, tilePlacement) ->
             previewMeldTiles.flatten().first { it.uuid.toKotlinUuid() == tileId }
-                .moveTo(tilePlacement.x, tilePlacement.y, tilePlacement.z, tilePlacement.yaw, 0.0f)
+                .placeAt(tilePlacement.x, tilePlacement.y, tilePlacement.z, tilePlacement.yaw, 0.0f)
         }
         val handShifts = mutableMapOf<Int, Double>()
         val seatContents = List(playerCount) { seat ->
@@ -544,7 +546,7 @@ class DebugPresentationCommand(
             }
             assets.mapIndexed { index, asset ->
                 tilePreviewSupport.spawnFreeTile(
-                    world = player.serverLevel(),
+                    world = player.serverWorld,
                     placement = layout.handPlacement(seat, assets.size, index, handShift),
                     pose = MahjongTilePose.STANDING,
                     assetKey = asset,
@@ -590,9 +592,9 @@ class DebugPresentationCommand(
         }
         val previewTableId = Uuid.random()
         val end = exhaustiveDrawSettlementScheduler.schedule(
-            world = player.serverLevel(),
+            world = player.serverWorld,
             tableId = previewTableId,
-            tiles = TileEntityLookup.byEntityId(player.serverLevel()),
+            tiles = TileEntityLookup.byEntityId(player.serverWorld),
             // 預覽桌沒有對局，演出屬於一個不存在的場次。
             matchId = Uuid.random(),
             presentationKey = activeTablePresentations.previewKey(previewTableId),
@@ -605,12 +607,12 @@ class DebugPresentationCommand(
                 .associate { it.ranking.seatIndex to DEFAULT_WAITING_TILE_ASSETS },
             revealedTileAssetsById = revealedAssetsById,
             handShiftsBySeat = handShifts,
-            earliestStartGameTime = player.serverLevel().gameTime,
+            earliestStartGameTime = player.serverWorld.gameTime,
         )
-        releasePreviewAt(player.serverLevel(), previewTableId, end)
+        releasePreviewAt(player.serverWorld, previewTableId, end)
         if (end == null) return COMMAND_FAILURE
         entityLifecycle.schedule(
-            world = player.serverLevel(),
+            world = player.serverWorld,
             endGameTime = end,
             entities = previewTilesBySeat.flatten().map(Pair<MahjongTileEntity, String>::first) + previewMeldTiles.flatten(),
         )
@@ -627,7 +629,7 @@ class DebugPresentationCommand(
      */
     private fun previewMatchSettlement(source: CommandSourceStack, playerCount: Int): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockX,
             playerBlockY = player.blockY,
@@ -682,7 +684,7 @@ class DebugPresentationCommand(
         winnerCount: Int,
     ): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockX,
             playerBlockY = player.blockY,
@@ -842,7 +844,7 @@ class DebugPresentationCommand(
      */
     private fun previewSichuanWinSettlement(source: CommandSourceStack, preview: SichuanWinSettlementPreview): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockX,
             playerBlockY = player.blockY,
@@ -1011,7 +1013,7 @@ class DebugPresentationCommand(
      */
     private fun previewTaiwanWinSettlement(source: CommandSourceStack, preview: TaiwanWinSettlementPreview): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockX,
             playerBlockY = player.blockY,
@@ -1139,7 +1141,7 @@ class DebugPresentationCommand(
      */
     private fun previewWin(source: CommandSourceStack, isTsumo: Boolean, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,

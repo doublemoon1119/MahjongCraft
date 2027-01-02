@@ -32,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
@@ -114,7 +113,7 @@ internal class GuideScreen(
         language = Language.getInstance()
         draggingScene = null
         layout = GuideScreenLayout.of(width = width, height = height)
-        minecraft?.let { recipes = GuideRecipes.find(it) }
+        gameClient?.let { recipes = GuideRecipes.find(it) }
         recipeIndex = recipeIndex.coerceIn(0, (recipes.size - 1).coerceAtLeast(0))
         content = GuideContentLayout.measure(
             blocks = blocks,
@@ -162,7 +161,7 @@ internal class GuideScreen(
                     y = element.y,
                     width = element.width,
                     height = element.height,
-                ) { minecraft?.let { openAction(element.action, this) } }
+                ) { gameClient?.let { openAction(element.action, this) } }
                 is GuideElement.Recipe -> {
                     val recipe = element.layout
                     val size = GuideRecipeLayout.CONTROL_SIZE
@@ -176,7 +175,7 @@ internal class GuideScreen(
                         }
                         button.icon = icon
                         button.showsMessage = false
-                        button.tooltip = Tooltip.create(Component.translatable(tooltipKey))
+                        button.setTooltip(Tooltip.create(Component.translatable(tooltipKey)))
                         button.active = recipes.size > 1
                     }
                 }
@@ -478,7 +477,7 @@ internal class GuideScreen(
             y = originY + recipe.controlsY + (GuideRecipeLayout.CONTROL_SIZE - GuideContentLayout.LINE_HEIGHT) / 2 + 1,
             color = ScreenRendering.MUTED_TEXT_COLOR,
         )
-        val client = minecraft ?: return null
+        val client = gameClient ?: return null
         return hovered?.let { getTooltipFromItem(client, it) }
     }
 
@@ -544,9 +543,9 @@ internal class GuideScreen(
     }
 
     /** 視窗大小改變後，頁籤列捲到選中的頁籤。 */
-    override fun resize(client: Minecraft, width: Int, height: Int) {
+    override fun aroundResize(rebuild: () -> Unit) {
         tabs.revealSelectedNext()
-        super.resize(client, width, height)
+        rebuild()
     }
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
@@ -604,7 +603,7 @@ internal class GuideScreen(
 
     /** 返回原畫面，或從按鍵與指令開啟時關回遊戲。 */
     override fun onClose() {
-        minecraft?.setScreen(returnScreen)
+        gameClient?.setScreen(returnScreen)
     }
 
     /** 釋放場景繪製使用的資源。 */

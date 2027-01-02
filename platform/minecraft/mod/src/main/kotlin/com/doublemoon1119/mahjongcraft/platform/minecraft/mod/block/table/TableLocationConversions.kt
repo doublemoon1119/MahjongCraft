@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -11,7 +12,7 @@ internal const val TABLE_REACH_DISTANCE: Double = 8.0
 
 /** 世界的維度識別碼，格式與 [TableLocation.dimensionId] 相同。 */
 internal val Level.dimensionId: String
-    get() = dimension().location().toString()
+    get() = dimension().keyId.toString()
 
 /**
  * 將 Minecraft 世界與方塊座標轉為版本無關的桌子位置。

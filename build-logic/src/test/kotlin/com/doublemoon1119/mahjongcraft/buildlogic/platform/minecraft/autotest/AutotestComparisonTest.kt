@@ -548,7 +548,7 @@ class AutotestComparisonTest {
             autotestServerTargets(listOf(fabric.copy(modules = fabric.modules + "platform/minecraft/other/fabric")))
         }
         assertEquals(
-            listOf("minecraft_v1.20.1_fabric", "minecraft_v1.20.1_forge", "minecraft_v1.21.1_fabric", "minecraft_v1.21.1_neoforge"),
+            listOf("minecraft_v1.20.1_fabric", "minecraft_v1.20.1_forge", "minecraft_v1.21.1_fabric", "minecraft_v1.21.1_neoforge", "minecraft_v26.1.2_fabric"),
             autotestServerTargets(PlatformTargetCatalog.loadAll(File(".."))).map { it.name }.sorted(),
         )
     }

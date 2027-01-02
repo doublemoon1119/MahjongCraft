@@ -5,11 +5,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.JsonMetadataSection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readSection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.mojang.blaze3d.platform.NativeImage
-import net.minecraft.server.packs.metadata.MetadataSectionSerializer
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
 import java.io.IOException
@@ -66,7 +66,7 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
      * @return 設定檔指定的延展方式。沒有設定檔或內容有錯時整張拉伸。
      */
     private fun scaling(texture: Identifier, resource: Resource): BackgroundScaling = try {
-        resource.metadata().getSection(GuiSection).map(BackgroundScalingParser::parse).orElse(BackgroundScaling.Stretch)
+        resource.metadata().readSection(GUI_SECTION)?.let(BackgroundScalingParser::parse) ?: BackgroundScaling.Stretch
     } catch (exception: IOException) {
         stretchAfter(texture, resource, exception)
     } catch (exception: JsonParseException) {
@@ -88,14 +88,10 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
         return BackgroundScaling.Stretch
     }
 
-    /** 取出設定檔中 `gui` 區段的 JSON 文字，交給各版本共用的程式解讀。 */
-    private object GuiSection : MetadataSectionSerializer<String> {
-        override fun getMetadataSectionName(): String = "gui"
-
-        override fun fromJson(json: JsonObject): String = json.toString()
-    }
-
     private companion object {
+        /** 設定檔中 `gui` 區段的 JSON 文字，交給各版本共用的程式解讀。 */
+        val GUI_SECTION = JsonMetadataSection(name = "gui", read = { it.toString() })
+
         /**
          * 以遊戲讀取貼圖的方式讀一次圖片，繪製時由遊戲從目前的資源包載入。
          *

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.wholeGuiScale
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import kotlin.math.ceil
@@ -112,6 +113,6 @@ internal data class MouseModePanelScale(private val pixels: Int, private val gui
          * @param height 範圍的高度。
          * @return 放得下全部資訊的最大倍率。
          */
-        fun current(width: Int, height: Int): MouseModePanelScale = of(width = width, height = height, guiScale = Minecraft.getInstance().window.guiScale.toInt().coerceAtLeast(1))
+        fun current(width: Int, height: Int): MouseModePanelScale = of(width = width, height = height, guiScale = Minecraft.getInstance().window.wholeGuiScale.coerceAtLeast(1))
     }
 }

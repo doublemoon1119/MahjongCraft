@@ -7,6 +7,7 @@ import net.minecraft.advancements.DisplayInfo
 import net.minecraft.advancements.FrameType
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
+import net.minecraft.world.item.ItemStack
 
 /**
  * 進度所在分頁最上層進度的識別碼。
@@ -37,3 +38,6 @@ val DisplayInfo.badgeKind: StatisticsBadgeKind?
 /** 最後達成一項條件的 UTC 毫秒時間戳。還沒有達成任何條件時為 null。 */
 val AdvancementProgress.lastObtainedAtEpochMillis: Long?
     get() = completedCriteria.mapNotNull { getCriterion(it)?.obtained?.time }.maxOrNull()
+
+/** 進度的圖示物品。 */
+val DisplayInfo.iconStack: ItemStack get() = icon

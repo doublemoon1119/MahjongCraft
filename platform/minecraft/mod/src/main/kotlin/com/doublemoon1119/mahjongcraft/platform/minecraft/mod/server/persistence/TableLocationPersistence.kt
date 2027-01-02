@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.replaceSavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.worldSavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.server.MinecraftServer
@@ -92,7 +94,7 @@ class TableLocationPersistence(
             ),
         )
         MahjongTableLocationsSavedData.create().also { rebuilt ->
-            server.overworld().dataStorage.set(MahjongTableLocationsSavedData.STORAGE_KEY, rebuilt)
+            server.worldSavedData.replaceSavedData(MahjongTableLocationsSavedData.STORAGE_KEY, rebuilt)
         }
     }
 

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin.accessor.MouseHandlerAccessor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.sendMouseButton
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 
@@ -31,11 +32,11 @@ object AutotestMouse {
      * @param button 要按的按鍵，預設為左鍵。
      */
     fun click(client: Minecraft, guiX: Int, guiY: Int, button: Int = InputConstants.MOUSE_BUTTON_LEFT) {
-        val handler = moveTo(client, guiX, guiY)
+        moveTo(client, guiX, guiY)
         pressing = true
         try {
-            handler.`mahjongcraft$onPress`(client.window.window, button, InputConstants.PRESS, 0)
-            handler.`mahjongcraft$onPress`(client.window.window, button, InputConstants.RELEASE, 0)
+            sendMouseButton(client, button, InputConstants.PRESS)
+            sendMouseButton(client, button, InputConstants.RELEASE)
         } finally {
             pressing = false
         }
@@ -57,13 +58,11 @@ object AutotestMouse {
      * @param client 遊戲用戶端。
      * @param guiX 畫面座標的水平位置。
      * @param guiY 畫面座標的垂直位置。
-     * @return 原版的滑鼠處理。
      */
-    private fun moveTo(client: Minecraft, guiX: Int, guiY: Int): MouseHandlerAccessor {
+    private fun moveTo(client: Minecraft, guiX: Int, guiY: Int) {
         AutotestCursor.placeAt(client, guiX, guiY)
         val handler = client.mouseHandler as MouseHandlerAccessor
         handler.`mahjongcraft$setXpos`(checkNotNull(AutotestCursor.x()))
         handler.`mahjongcraft$setYpos`(checkNotNull(AutotestCursor.y()))
-        return handler
     }
 }

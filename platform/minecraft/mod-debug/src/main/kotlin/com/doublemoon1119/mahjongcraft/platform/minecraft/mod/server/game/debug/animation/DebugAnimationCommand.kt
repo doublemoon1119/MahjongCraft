@@ -25,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -84,7 +86,7 @@ class DebugAnimationCommand(
         rollSequence: Long = 0,
     ): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
             playerBlockY = player.blockPosition().y,
@@ -111,12 +113,12 @@ class DebugAnimationCommand(
             activeDiceRolls.registerPreview { rollKey ->
                 val dice = placements.zip(points).map { (placement, point) ->
                     MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
-                        moveTo(
-                            placement.finalPosition.x,
-                            placement.finalPosition.y,
-                            placement.finalPosition.z,
-                            0.0f,
-                            0.0f,
+                        placeAt(
+                            x = placement.finalPosition.x,
+                            y = placement.finalPosition.y,
+                            z = placement.finalPosition.z,
+                            yRot = 0.0f,
+                            xRot = 0.0f,
                         )
                         startRoll(
                             finalPoint = point,
@@ -128,12 +130,12 @@ class DebugAnimationCommand(
                     }.also(world::addFreshEntity)
                 }
                 val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
-                    moveTo(
-                        layout.controllerX + DEBUG_BLOCK_CENTER,
-                        layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
-                        layout.controllerZ + DEBUG_BLOCK_CENTER,
-                        0.0f,
-                        0.0f,
+                    placeAt(
+                        x = layout.controllerX + DEBUG_BLOCK_CENTER,
+                        y = layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
+                        z = layout.controllerZ + DEBUG_BLOCK_CENTER,
+                        yRot = 0.0f,
+                        xRot = 0.0f,
                     )
                     configure(
                         tableId = tableId,
@@ -180,7 +182,7 @@ class DebugAnimationCommand(
      */
     private fun previewDeal(source: CommandSourceStack, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
@@ -231,7 +233,7 @@ class DebugAnimationCommand(
      */
     private fun previewDraw(source: CommandSourceStack, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
@@ -263,7 +265,7 @@ class DebugAnimationCommand(
      */
     private fun previewDiscard(source: CommandSourceStack, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,
@@ -295,7 +297,7 @@ class DebugAnimationCommand(
      */
     private fun previewMeld(source: CommandSourceStack, type: MeldType, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val tileCount = if (type == MeldType.OpenKan) MELD_KAN_TILE_COUNT else DebugPreviewDefaults.MELD_TILE_COUNT
         val layout = layoutFactory.create(
@@ -377,7 +379,7 @@ class DebugAnimationCommand(
      */
     private fun previewAddedKanMeld(source: CommandSourceStack, tileArg: String?): Int {
         val player = source.player ?: return COMMAND_FAILURE
-        val world = player.serverLevel()
+        val world = player.serverWorld
         val assetKey = tilePreviewSupport.resolveAssetKey(tileArg)
         val layout = layoutFactory.create(
             playerBlockX = player.blockPosition().x,

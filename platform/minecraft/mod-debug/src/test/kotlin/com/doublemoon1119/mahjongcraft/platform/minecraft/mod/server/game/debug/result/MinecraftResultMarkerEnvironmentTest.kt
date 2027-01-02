@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudi
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
@@ -28,6 +29,10 @@ import kotlin.test.assertTrue
 
 /** [MinecraftResultMarkerEnvironment] 送出標記的真實路徑。 */
 class MinecraftResultMarkerEnvironmentTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 受測物件。交付、連線與桌子來源在送出路徑中用不到。 */
     private val environment = MinecraftResultMarkerEnvironment(
         delivery = allocate(ObserverResultDelivery::class.java),

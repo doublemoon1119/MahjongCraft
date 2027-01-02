@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Enti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.TableOverlayEntitySearch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
@@ -55,7 +56,7 @@ class MahjongLobbyInfoPresenter(
         entity.ruleModuleId = moduleRegistry.getModule(config.ruleConfig).id
         entity.playerCount = playerCount
         entity.maximumPlayerCount = config.ruleConfig.maxPlayers
-        entity.moveTo(placement.x, placement.y, placement.z, placement.yaw, 0f)
+        entity.placeAt(placement.x, placement.y, placement.z, placement.yaw, 0f)
         return true
     }
 

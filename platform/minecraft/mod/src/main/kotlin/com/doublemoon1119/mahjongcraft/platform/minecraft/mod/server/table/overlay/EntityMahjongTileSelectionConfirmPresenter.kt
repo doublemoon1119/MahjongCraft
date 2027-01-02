@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
@@ -73,7 +74,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                     segmentIndex = segmentIndex,
                     isPrimary = segmentIndex == primarySegmentIndex,
                 )
-                moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+                placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
             }
             if (!spawnGateway.spawn(world, panel, "tile-selection-confirm", presentation.tableId)) {
                 spawned.forEach { it.discard() }

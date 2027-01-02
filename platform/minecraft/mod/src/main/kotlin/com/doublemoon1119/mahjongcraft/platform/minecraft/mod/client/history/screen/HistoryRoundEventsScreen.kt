@@ -170,7 +170,7 @@ internal class HistoryRoundEventsScreen(
             .build()
             .also {
                 it.icon = PixelIcon.PLAY
-                it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, replayBlockedReason()))
+                it.setTooltip(Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, replayBlockedReason())))
                 it.visible = false
                 it.clickClip = { x, y -> layout.containsCard(x, y, layout.contentTop, layout.contentHeight) }
                 addWidget(it)
@@ -190,18 +190,20 @@ internal class HistoryRoundEventsScreen(
             RestartableMarqueeButtonWidget.builder(label) {
                 if (session.controller.canQueryRound()) session.controller.loadRoundStateForDetails(index)
             }.dimensions(0, 0, font.width(label) + MINI_BUTTON_PADDING * 2, HistoryCardStyle.MINI_BUTTON_SIZE).build().also {
-                it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftHistoryScreenKeys.STATE_LOAD_WINNING_HAND_TOOLTIP)))
+                it.setTooltip(Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftHistoryScreenKeys.STATE_LOAD_WINNING_HAND_TOOLTIP))))
             }
         } else {
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftHistoryScreenKeys.STATE_OPEN)) {
                 if (session.controller.canQueryRound()) session.openRoundState(HistoryRoundPositionDto.AfterTransaction(index))
             }.dimensions(0, 0, HistoryCardStyle.MINI_BUTTON_SIZE, HistoryCardStyle.MINI_BUTTON_SIZE).build().also {
                 it.icon = PixelIcon.MAGNIFIER
-                it.tooltip = Tooltip.create(
-                    Component.empty()
-                        .append(Component.translatable(MinecraftHistoryScreenKeys.STATE_OPEN_TOOLTIP).withStyle(ChatFormatting.GRAY))
-                        .append("\n\n")
-                        .append(Component.translatable(MinecraftHistoryScreenKeys.STATE_OPEN_HINT).withStyle(ChatFormatting.GRAY)),
+                it.setTooltip(
+                    tooltip = Tooltip.create(
+                        Component.empty()
+                            .append(Component.translatable(MinecraftHistoryScreenKeys.STATE_OPEN_TOOLTIP).withStyle(ChatFormatting.GRAY))
+                            .append("\n\n")
+                            .append(Component.translatable(MinecraftHistoryScreenKeys.STATE_OPEN_HINT).withStyle(ChatFormatting.GRAY)),
+                    ),
                 )
             }
         }
@@ -296,15 +298,15 @@ internal class HistoryRoundEventsScreen(
             else -> null
         }
         val tooltip = queryStatus?.let(Tooltip::create)
-        previousButton?.tooltip = Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_PREVIOUS_PAGE, MinecraftHistoryScreenKeys.HINT_FIRST_PAGE, queryStatus))
-        nextButton?.tooltip = Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_NEXT_PAGE, MinecraftHistoryScreenKeys.HINT_LAST_PAGE, queryStatus))
-        refreshButton?.tooltip = tooltip
+        previousButton?.setTooltip(Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_PREVIOUS_PAGE, MinecraftHistoryScreenKeys.HINT_FIRST_PAGE, queryStatus)))
+        nextButton?.setTooltip(Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_NEXT_PAGE, MinecraftHistoryScreenKeys.HINT_LAST_PAGE, queryStatus)))
+        refreshButton?.setTooltip(tooltip)
         initialButton?.active = canQuery && status == HistoryBrowseStatus.Ready
-        initialButton?.tooltip = tooltip
+        initialButton?.setTooltip(tooltip)
         val blockedReason = replayBlockedReason()
         replayButton?.active = blockedReason == null && canQuery && status == HistoryBrowseStatus.Ready
-        replayButton?.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_TOOLTIP, blockedReason))
-        replayButtons.values.forEach { it.tooltip = Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, blockedReason)) }
+        replayButton?.setTooltip(Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_TOOLTIP, blockedReason)))
+        replayButtons.values.forEach { it.setTooltip(Tooltip.create(replayTooltip(MinecraftHistoryScreenKeys.REPLAY_OPEN_HERE_TOOLTIP, blockedReason))) }
     }
 
     /**

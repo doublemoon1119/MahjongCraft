@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.savedPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.client.Minecraft
@@ -80,7 +81,7 @@ class MinecraftResourcePackSelection(private val finder: ThemePackFinder) : Reso
      */
     override fun save(ids: List<String>) {
         val options = client.options
-        val packs = ids.mapNotNull(client.resourcePackRepository::getPack).filterNot(Pack::isFixedPosition)
+        val packs = client.resourcePackRepository.savedPacks(ids)
         options.resourcePacks.clear()
         options.resourcePacks.addAll(packs.map(Pack::getId))
         options.incompatibleResourcePacks.clear()

@@ -184,7 +184,7 @@ internal class DecisionPanel(
             scrollbarDragStartScroll = horizontalScroll
             return true
         }
-        if (skipButton?.mouseClicked(mouseX, mouseY, button) == true) return true
+        if (skipButton?.pressMouseButton(mouseX, mouseY, button) == true) return true
         if (
             mouseX in layout.viewportLeft.toDouble()..layout.viewportRight.toDouble() &&
             mouseY in layout.cardTop.toDouble()..layout.cardBottom.toDouble()
@@ -227,7 +227,7 @@ internal class DecisionPanel(
             draggingScrollbar = false
             return true
         }
-        skipButton?.mouseReleased(mouseX, mouseY, button)
+        skipButton?.releaseMouseButton(mouseX, mouseY, button)
         cardButtons.forEach { it.releaseMouseButton(mouseX, mouseY, button) }
         return false
     }

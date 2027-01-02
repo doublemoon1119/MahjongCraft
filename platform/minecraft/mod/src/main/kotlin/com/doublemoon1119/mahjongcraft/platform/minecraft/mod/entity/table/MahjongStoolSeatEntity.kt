@@ -101,7 +101,7 @@ class MahjongStoolSeatEntity(
      * @param amount 傷害量。此座位一律不受傷害。
      * @return 一律回傳 `false`，表示傷害未造成效果。
      */
-    override fun hurt(source: DamageSource, amount: Float): Boolean = false
+    override fun takeDamage(source: DamageSource, amount: Float): Boolean = false
 
     override fun defineSyncedData(data: SyncedDataDefiner) = data.define(PASSENGER_BOTTOM_HEIGHT, MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT.toFloat())
 

@@ -109,7 +109,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
      */
     fun settledPlayers(): Set<ExhaustiveDrawSettlementPlayerSnapshot> = SettlementRankSettling.settledRows(players)
 
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     override fun isPushable(): Boolean = false
 

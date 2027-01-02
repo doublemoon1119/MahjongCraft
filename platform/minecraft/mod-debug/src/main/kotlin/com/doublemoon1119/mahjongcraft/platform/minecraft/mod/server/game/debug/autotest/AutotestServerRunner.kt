@@ -47,6 +47,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Ven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.seatOrderedScores
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.keepSpawnChunksLoaded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
@@ -54,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverTickRate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerLoopSampleListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerTickRate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongLobbyInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
@@ -72,6 +74,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.chunkPosOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.sendTo
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.coroutines.CancellationException
@@ -87,7 +94,6 @@ import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.AABB
 import org.koin.core.Koin
 import java.lang.ref.WeakReference
@@ -530,6 +536,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             outputDirectory = root.resolve(now.format(AutotestReportRetention.FOLDER_FORMAT)).toAbsolutePath().normalize()
             Files.createDirectories(outputDirectory)
             Files.writeString(root.resolve("latest.txt"), outputDirectory.fileName.toString())
+            keepSpawnChunksLoaded(server)
             AutotestReportRetention.prune(root, AutotestReportRetention.keepCount(System.getProperty(AutotestReportRetention.KEEP_PROPERTY)))
         } else {
             outputDirectory = startPhaseFolder()
@@ -1264,7 +1271,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             matchId?.let { ownedEntities(tableId, Uuid.random()) }.orEmpty().map { (name, entity) -> "$name of a replaced match" to entity }
         val owned = ownedEntities(tableId, matchId ?: Uuid.random())
         for ((name, entity) in orphans + owned) {
-            entity.moveTo(table.position.x + 0.5, table.position.y + CLEANUP_SPAWN_HEIGHT, table.position.z + 0.5, 0f, 0f)
+            entity.placeAt(table.position.x + 0.5, table.position.y + CLEANUP_SPAWN_HEIGHT, table.position.z + 0.5, 0f, 0f)
             check("A $name enters the world", level.addFreshEntity(entity))
         }
         // 遊戲刻在呼叫 tick 前遞增 tickCount，到 2 時第一個遊戲刻的檢查已經跑過；之後還在就不會自己移除。
@@ -1356,7 +1363,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private fun AutotestServerContext.joinSpectator(server: MinecraftServer): ServerPlayer {
         val watcher = AutotestBotPlayer.join(server, SPECTATOR_NAME)
         val standing = role(scenario.roles.spectator).standingPosition
-        watcher.teleportTo(watcher.serverLevel(), standing.x, standing.y, standing.z, 0f, 30f)
+        watcher.sendTo(watcher.serverWorld, standing.x, standing.y, standing.z, 0f, 30f)
         check("The spectator bot is online", server.playerList.getPlayer(watcher.uuid) === watcher)
         return watcher
     }
@@ -1504,7 +1511,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             )
         }
         check("Every table has a match in progress", records.size == tables.size)
-        val spawn = ChunkPos(worldTest().server.overworld().sharedSpawnPos)
+        val spawn = chunkPosOf(worldTest().server.overworld().spawnPosition)
         val handoff = Uuid.random().toString()
         val record = AutotestServerRestartRecord(
             schema = AutotestServerRestartRecord.SCHEMA,
@@ -1552,7 +1559,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val disconnects = mutableListOf<String>()
         val runtime = checkNotNull(koin.get<WorldRuntimeHolder>().findOwnedBy(server))
         runtime.events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player ->
-            if (player.uuid == guest.uuid) disconnects += "cleanup(listed=${player.server.playerList.getPlayer(player.uuid)?.let { it.connection === player.connection }})"
+            if (player.uuid == guest.uuid) disconnects += "cleanup(listed=${player.gameServer.playerList.getPlayer(player.uuid)?.let { it.connection === player.connection }})"
         }
         runtime.events.onPlayerDisconnect { player -> if (player.uuid == guest.uuid) disconnects += "business(${runtime.admission})" }
         AutotestBotPlayer.leave(guest)

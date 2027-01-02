@@ -186,8 +186,8 @@ internal class HistoryRoundStateScreen(
             !canQuery -> Component.translatable(MinecraftHistoryScreenKeys.QUERY_LOADING_TOOLTIP)
             else -> null
         }
-        queryButtons[0].tooltip = Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_PREVIOUS_TRANSACTION, MinecraftHistoryScreenKeys.HINT_INITIAL_STATE, queryStatus))
-        queryButtons[1].tooltip = Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_NEXT_TRANSACTION, MinecraftHistoryScreenKeys.HINT_LAST_TRANSACTION, queryStatus))
+        queryButtons[0].setTooltip(Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_PREVIOUS_TRANSACTION, MinecraftHistoryScreenKeys.HINT_INITIAL_STATE, queryStatus)))
+        queryButtons[1].setTooltip(Tooltip.create(HistoryPaging.buttonTooltip(MinecraftHistoryScreenKeys.HINT_NEXT_TRANSACTION, MinecraftHistoryScreenKeys.HINT_LAST_TRANSACTION, queryStatus)))
         val rows = state?.let(::rows).orEmpty()
         val contentHeight = rows.sumOf { it.height } + 8
         if (state != null) {
@@ -284,7 +284,7 @@ internal class HistoryRoundStateScreen(
                                         button.x = textX + nested.buttonOffset
                                         button.y = nestedY + (nested.height - button.height) / 2
                                         button.active = nested.actionEnabled
-                                        button.tooltip = Tooltip.create(nested.tooltip)
+                                        button.setTooltip(Tooltip.create(nested.tooltip))
                                         button.visible = button.y + button.height > layout.contentTop && button.y < layout.contentBottom
                                         button.render(context, pointerX, pointerY, delta)
                                     }

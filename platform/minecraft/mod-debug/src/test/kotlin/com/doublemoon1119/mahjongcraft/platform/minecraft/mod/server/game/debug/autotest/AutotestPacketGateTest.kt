@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -24,6 +25,10 @@ import kotlin.test.assertTrue
 
 /** [AutotestPacketGate] 扣住、放行與丟掉封包，換上與換回都不蓋掉別的收送方式，也不留到它的伺服器之後。 */
 class AutotestPacketGateTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 換上前的收送方式，記下收到的封包。 */
     private val base = RecordingTransport()
 

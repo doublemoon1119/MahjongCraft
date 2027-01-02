@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.markerReceipt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.ExpectedRoundResult
@@ -19,6 +20,10 @@ import kotlin.uuid.Uuid
 
 /** 客戶端結果紀錄的判斷：[markerReceipt] 找標記，[ExpectedRoundResult] 確認標記之前正好是那一筆流局結算。 */
 class AutotestClientResultClassificationTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 案例開始時的連線。 */
     private val connection = allocate()
 

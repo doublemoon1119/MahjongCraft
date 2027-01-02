@@ -16,14 +16,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.chatScreenWith
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.commandFeedbackCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.atOperatorLevel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import org.koin.core.context.GlobalContext
@@ -42,7 +45,7 @@ internal object AutotestServerConfigStep : AutotestStep {
         val path = manager().path
         val original = Files.readString(path)
         // 測試世界平常關閉指令回饋，這裡要檢查印在聊天中的回覆。
-        if (!context.runCheckedCommand("gamerule sendCommandFeedback true")) return
+        if (!context.runCheckedCommand(commandFeedbackCommand(shown = true))) return
         try {
             context.checkPermission()
             context.changeByCommand()
@@ -52,7 +55,7 @@ internal object AutotestServerConfigStep : AutotestStep {
             withContext(NonCancellable) {
                 Files.writeString(path, original)
                 manager().reload()
-                context.runCommand("gamerule sendCommandFeedback false")
+                context.runCommand(commandFeedbackCommand(shown = false))
                 context.client.setScreen(null)
             }
         }
@@ -62,7 +65,7 @@ internal object AutotestServerConfigStep : AutotestStep {
     private suspend fun AutotestContext.checkPermission() {
         val (owner, other) = onServer { server ->
             val node = server.commands.dispatcher.root.getChild("mahjongcraft").getChild("config")
-            node.canUse(server.playerList.players.first().createCommandSourceStack().withPermission(0)) to node.canUse(server.createCommandSourceStack().withPermission(0))
+            node.canUse(server.playerList.players.first().createCommandSourceStack().atOperatorLevel(0)) to node.canUse(server.createCommandSourceStack().atOperatorLevel(0))
         }
         check("The world owner can change the server settings without cheats", owner)
         check("Others need the permission level", !other)
@@ -103,14 +106,14 @@ internal object AutotestServerConfigStep : AutotestStep {
 
     /** 以玩家輸入的方式執行指令，截下聊天中的補全與各種回覆。 */
     private suspend fun AutotestContext.showChatMessages() {
-        client.setScreen(ChatScreen("/$COMMAND "))
+        client.setScreen(chatScreenWith("/$COMMAND "))
         waitClientTicks(SUGGESTION_TICKS)
         // 補全清單在按下 Tab 後才顯示，並填入第一項。
-        client.screen?.keyPressed(InputConstants.KEY_TAB, 0, 0)
+        client.screen?.pressKey(InputConstants.KEY_TAB, 0, 0)
         waitClientTicks(SCREEN_SETTLE_TICKS)
         client.gui.chat.clearMessages(false)
         screenshot("server-config-chat-suggestions", keepChat = true)
-        client.setScreen(ChatScreen(""))
+        client.setScreen(chatScreenWith(""))
         client.gui.chat.clearMessages(false)
         AutotestRuntime.clearChat()
         val replies = listOf(

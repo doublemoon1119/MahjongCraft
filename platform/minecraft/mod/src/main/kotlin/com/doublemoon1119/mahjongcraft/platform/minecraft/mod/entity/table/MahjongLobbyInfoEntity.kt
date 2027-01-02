@@ -84,11 +84,11 @@ class MahjongLobbyInfoEntity(
         MahjongTableLookup.find(level(), pos, expectedTableId) ?: return discard()
     }
 
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
     override fun isPushable(): Boolean = false
     override fun isPickable(): Boolean = false
 
-    override fun getBoundingBoxForCulling(): AABB = AABB(
+    override fun visibleBounds(): AABB = AABB(
         x - WIDTH / 2.0,
         y - HEIGHT / 2.0,
         z - WIDTH / 2.0,

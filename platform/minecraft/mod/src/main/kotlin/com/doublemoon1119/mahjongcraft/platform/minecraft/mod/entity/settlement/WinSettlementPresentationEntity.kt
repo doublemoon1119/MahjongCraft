@@ -344,7 +344,7 @@ class WinSettlementPresentationEntity(
     }
 
     /** 結算舞台不提供碰撞。 */
-    override fun canBeCollidedWith() = false
+    override fun blocksEntities() = false
 
     /** 結算舞台不參與推擠。 */
     override fun isPushable() = false

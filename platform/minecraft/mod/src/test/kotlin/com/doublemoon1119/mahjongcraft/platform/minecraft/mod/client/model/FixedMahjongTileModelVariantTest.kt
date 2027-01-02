@@ -1,47 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.minecraft.client.renderer.block.model.BlockModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** 驗證固定牌模型的材質變體能保留模板，並由模型載入以 synthetic ID 提供。 */
+/** 驗證固定牌模型的變體由模型載入以 synthetic ID 提供。 */
 class FixedMahjongTileModelVariantTest {
-    /** 變體覆寫正面、牌體與粒子材質，但仍以模板提供 parent 與 display。 */
-    @Test
-    fun `variant overrides tile textures while preserving template parent`() {
-        val variant = variant()
-        val model = variant.toUnbakedModel()
-
-        assertEquals(variant.modelId.toString(), model.name)
-        assertEquals(setOf(variant.templateModelId), model.dependencies.toSet())
-        assertEquals(
-            expected = resourceId("example", "item/mahjong_tile/inverted_five_pin"),
-            actual = model.getMaterial("0").texture(),
-        )
-        assertEquals(
-            expected = resourceId("example", "item/mahjong_tile/example_cover"),
-            actual = model.getMaterial("1").texture(),
-        )
-        assertEquals(
-            expected = resourceId("example", "item/mahjong_tile/example_cover"),
-            actual = model.getMaterial("particle").texture(),
-        )
-
-        val template = BlockModel.fromString(
-            """
-            {
-              "display": {"gui": {"rotation": [15, 150, 0], "scale": [0.7, 0.7, 0.7]}}
-            }
-            """.trimIndent(),
-        )
-        model.resolveParents { id -> if (id == variant.templateModelId) template else null }
-        assertEquals(template.transforms.gui, model.transforms.gui)
-    }
-
     /** 模型載入只接管本次準備的 synthetic ID，其他模型交回原本的載入流程。 */
     @Test
     fun `model loading resolves only prepared synthetic ids`() {

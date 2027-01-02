@@ -121,7 +121,7 @@ class DiceRollPresentationEntity(
     fun elapsedResultTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - revealGameTime
 
     /** 純視覺舞台不提供碰撞。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 純視覺舞台不參與推擠。 */
     override fun isPushable(): Boolean = false
@@ -130,7 +130,7 @@ class DiceRollPresentationEntity(
     override fun isPickable(): Boolean = false
 
     /** 覆蓋完整 billboard 範圍，避免只依小型 entity 錨點進行視錐裁切。 */
-    override fun getBoundingBoxForCulling(): AABB = AABB(
+    override fun visibleBounds(): AABB = AABB(
         x - WIDTH / 2.0,
         y - HEIGHT / 2.0,
         z - WIDTH / 2.0,

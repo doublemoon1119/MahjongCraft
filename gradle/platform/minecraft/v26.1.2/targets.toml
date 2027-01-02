@@ -1,0 +1,46 @@
+schema-version = 1
+
+[[targets]]
+id = "minecraft-v26.1.2-fabric"
+platform = "minecraft"
+release-train = "minecraft-mod"
+java-toolchain = 25
+java-release = 25
+runtime-environments = ["jvm"]
+modules = [
+    "platform/minecraft/api",
+    "mahjong-rules/riichi/platform/minecraft/common",
+    "mahjong-rules/taiwan/platform/minecraft/common",
+    "mahjong-rules/sichuan/platform/minecraft/common",
+    "mahjong-rules/guobiao/platform/minecraft/common",
+    "mahjong-rules/hongkong/platform/minecraft/common",
+    "mahjong-rules/riichi/platform/minecraft/v1.21.1-v26.1.2",
+    "mahjong-rules/taiwan/platform/minecraft/v1.21.1-v26.1.2",
+    "mahjong-rules/sichuan/platform/minecraft/v1.21.1-v26.1.2",
+    "mahjong-rules/guobiao/platform/minecraft/v1.21.1-v26.1.2",
+    "mahjong-rules/hongkong/platform/minecraft/v1.21.1-v26.1.2",
+    "platform/minecraft/common",
+    "platform/minecraft/common-debug",
+    "platform/minecraft/v26.1.2/mod",
+    "platform/minecraft/v26.1.2/mod-debug",
+    "platform/minecraft/v26.1.2/fabric",
+    "platform/minecraft/v26.1.2/fabric-debug",
+]
+example-modules = [
+    "example/rule",
+    "example/platform/minecraft/common",
+    "example/platform/minecraft/v26.1.2/mod",
+    "example/platform/minecraft/v26.1.2/fabric",
+]
+# 存檔要能由這個 target 開啟的較舊 target，每一組有一個升級測試（autotestUpgradeCheck）。
+upgrade-from = ["minecraft-v1.21.1-fabric", "minecraft-v1.20.1-fabric"]
+
+[targets.attributes]
+minecraft-version = "v26.1.2"
+loader = "fabric"
+
+# Fabric Language Kotlin 1.13.14 在執行時提供、mod 不附帶的版本。
+[targets.provided-versions]
+kotlin = "2.4.20"
+kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.11.0"

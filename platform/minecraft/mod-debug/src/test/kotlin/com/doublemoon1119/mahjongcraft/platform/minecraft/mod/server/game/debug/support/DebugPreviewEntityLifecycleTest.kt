@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -13,6 +14,10 @@ import kotlin.test.assertFalse
 
 /** 驗證登記到除錯預覽清除排程的 entity 一律排除在區塊保存之外。 */
 class DebugPreviewEntityLifecycleTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** JDK 內部用來略過建構子配置物件的工具。 */
     private val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
 

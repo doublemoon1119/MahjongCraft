@@ -1,7 +1,9 @@
 {
   "pack": {
     "pack_format": 15,
-    "supported_formats": [15, 34],
+    "supported_formats": [15, 84],
+    "min_format": 15,
+    "max_format": 84,
     "description": { "translate": "mahjongcraft.resource_pack.traditional_tile_faces.description" }
   }
 }

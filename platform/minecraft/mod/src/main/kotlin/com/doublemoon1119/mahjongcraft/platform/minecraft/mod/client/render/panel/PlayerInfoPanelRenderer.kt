@@ -16,12 +16,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -349,7 +349,7 @@ class PlayerInfoPanelRenderer(
         // 整個圖示留在面板背景前面，不穿進背景。
         matrices.translate(x + ICON_SIZE / 2f, y + ICON_SIZE / 2f - ICON_TEXT_BASELINE_OFFSET, TEXT_Z - ICON_SIZE / 2f)
         matrices.scale(ICON_SIZE, -ICON_SIZE, -ICON_SIZE)
-        canvas.item(icon, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, matrices, null, 0)
+        canvas.item(icon, ItemDisplayContext.GUI, FULL_BRIGHT_LIGHT, matrices, null, 0)
         matrices.popPose()
     }
 

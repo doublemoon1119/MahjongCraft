@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.ExampleMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.testPackResources
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.FixedMahjongTileModelPreparedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackResources
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceManager
@@ -47,18 +47,18 @@ class ExampleTileModelLoadingTest {
 
     /** 從測試執行時實際打包的資源載入指定完整 ID，不製造模型或替貼圖補路徑。 */
     private class ClasspathResources : ResourceManager {
-        override fun getResource(id: ResourceLocation): Optional<Resource> {
+        override fun getResource(id: Identifier): Optional<Resource> {
             val url = javaClass.classLoader.getResource("assets/${id.namespace}/${id.path}") ?: return Optional.empty()
             return Optional.of(Resource(testPackResources("test", Path.of(""))) { url.openStream() })
         }
 
         override fun getNamespaces(): Set<String> = setOf("mahjongcraft", "mahjongcraft_example")
 
-        override fun getResourceStack(id: ResourceLocation): List<Resource> = getResource(id).map(::listOf).orElse(emptyList())
+        override fun getResourceStack(id: Identifier): List<Resource> = getResource(id).map(::listOf).orElse(emptyList())
 
-        override fun listResources(startingPath: String, allowedPathPredicate: Predicate<ResourceLocation>): Map<ResourceLocation, Resource> = emptyMap()
+        override fun listResources(startingPath: String, allowedPathPredicate: Predicate<Identifier>): Map<Identifier, Resource> = emptyMap()
 
-        override fun listResourceStacks(startingPath: String, allowedPathPredicate: Predicate<ResourceLocation>): Map<ResourceLocation, List<Resource>> = emptyMap()
+        override fun listResourceStacks(startingPath: String, allowedPathPredicate: Predicate<Identifier>): Map<Identifier, List<Resource>> = emptyMap()
 
         override fun listPacks(): Stream<PackResources> = Stream.empty()
     }

@@ -70,7 +70,7 @@
   "item.mahjongcraft.white_mahjong_ruler": "White Mahjong Ruler",
   "item.mahjongcraft.yellow_mahjong_ruler": "Yellow Mahjong Ruler",
   "itemGroup.mahjongcraft.main": "MahjongCraft",
-  "key.category.mahjongcraft": "MahjongCraft",
+  "key.category.mahjongcraft.main": "MahjongCraft",
   "key.mahjongcraft.open_client_config": "Open Client Settings",
   "key.mahjongcraft.open_guide": "Open Getting Started",
   "key.mahjongcraft.open_handbook": "Open Mahjong Handbook",

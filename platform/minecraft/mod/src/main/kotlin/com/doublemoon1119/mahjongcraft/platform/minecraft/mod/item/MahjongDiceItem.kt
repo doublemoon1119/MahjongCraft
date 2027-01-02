@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
@@ -31,7 +32,7 @@ class MahjongDiceItem(settings: Properties) : Item(settings) {
         val hitPos = context.clickLocation
         val entity = MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
             point = MahjongDicePoint.ONE
-            moveTo(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)
+            placeAt(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)
             if (!player.isShiftKeyDown) {
                 val visualStart = player.eyePosition.add(0.0, HAND_VERTICAL_OFFSET, 0.0)
                 startRoll(

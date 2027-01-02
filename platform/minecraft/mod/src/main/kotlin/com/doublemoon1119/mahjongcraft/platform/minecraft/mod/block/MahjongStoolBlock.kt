@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.handledInteraction
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
@@ -8,7 +9,6 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Mirror
 import net.minecraft.world.level.block.Rotation
@@ -55,20 +55,6 @@ class MahjongStoolBlock(
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getFluidState(state: BlockState): FluidState = state.waterloggedFluidState()
 
-    /** 含水時排程水流更新，讓周圍的水照常流動。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun updateShape(
-        state: BlockState,
-        direction: Direction,
-        neighborState: BlockState,
-        world: LevelAccessor,
-        pos: BlockPos,
-        neighborPos: BlockPos,
-    ): BlockState {
-        state.scheduleWaterTickIfWaterlogged(world, pos)
-        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
-    }
-
     /**
      * 讓右鍵的玩家坐上凳子。
      *
@@ -83,7 +69,7 @@ class MahjongStoolBlock(
     ): InteractionResult {
         if (player.isShiftKeyDown || player.isPassenger) return InteractionResult.PASS
         if (world is ServerLevel) sitOnStool(world, pos, player)
-        return InteractionResult.sidedSuccess(world.isClientSide)
+        return handledInteraction(world.isClientSide)
     }
 
     /** 回傳依凳子方向旋轉的碰撞形狀。 */

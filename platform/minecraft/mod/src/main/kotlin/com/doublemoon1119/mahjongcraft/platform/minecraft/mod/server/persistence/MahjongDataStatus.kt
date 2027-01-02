@@ -2,11 +2,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.copyOnClick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.ownsSingleplayerWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showTextOnHover
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.server.level.ServerPlayer
 
@@ -49,7 +52,7 @@ class MahjongDataStatus {
      */
     fun rejectIfUnavailable(player: ServerPlayer): Boolean {
         if (isMahjongAvailable) return false
-        player.displayClientMessage(Component.translatable(MinecraftMessageKeys.DATA_UNAVAILABLE), true)
+        player.showMessage(Component.translatable(MinecraftMessageKeys.DATA_UNAVAILABLE), true)
         return true
     }
 
@@ -63,9 +66,9 @@ class MahjongDataStatus {
     fun notifyOnJoin(player: ServerPlayer) {
         val current = problems
         if (current.isEmpty()) return
-        val isHost = player.server.isSingleplayerOwner(player.gameProfile)
-        if (!receivesDetailedNotice(player.hasPermissions(ADMIN_PERMISSION_LEVEL), isHost)) return
-        dataProblemMessages(current).forEach { player.displayClientMessage(it, false) }
+        val isHost = player.ownsSingleplayerWorld
+        if (!receivesDetailedNotice(player.hasOperatorLevel(ADMIN_PERMISSION_LEVEL), isHost)) return
+        dataProblemMessages(current).forEach { player.showMessage(it, false) }
     }
 }
 
@@ -123,8 +126,8 @@ private fun problemKey(source: MahjongDataSource): String = when (source) {
 private fun fileLine(file: String, unchanged: Boolean): MutableComponent {
     val path = Component.literal(file).withStyle { style ->
         style.withColor(ChatFormatting.AQUA)
-            .withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, file))
-            .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable(MinecraftMessageKeys.DATA_FILE_COPY_HINT)))
+            .withClickEvent(copyOnClick(file))
+            .withHoverEvent(showTextOnHover(Component.translatable(MinecraftMessageKeys.DATA_FILE_COPY_HINT)))
     }
     val key = if (unchanged) MinecraftMessageKeys.DATA_FILE_UNCHANGED else MinecraftMessageKeys.DATA_FILE
     return Component.translatable(key, path).withStyle(ChatFormatting.GRAY)

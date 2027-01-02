@@ -19,6 +19,7 @@ plugins {
     // different plugin sets would otherwise load Loom in separate class loaders, and Loom fails when it
     // reaches another project's extension, for example while an IDE sync creates genSources tasks.
     alias(mc.plugins.fabric.loom) apply false
+    alias(mc.plugins.fabric.loom.unobfuscated) apply false
     alias(mc.plugins.moddev.legacyforge) apply false
     alias(mc.plugins.moddev) apply false
     alias(libs.plugins.kotlin.serialization) apply false

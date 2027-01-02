@@ -5,10 +5,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.readCompressedNbtFile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnChunkRadius
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongTableLocationsSavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.chunkPosOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.level.ChunkPos
@@ -94,7 +98,7 @@ internal class AutotestEarlyTableLoads {
             check(tables.size == run.expectedTables) { "The restart record lists ${tables.size} tables, expected ${run.expectedTables}" }
             val file = indexFile(server)
             check(Files.exists(file)) { "The table location index $file does not exist" }
-            val data = readCompressedNbtFile(file).getCompound(SAVED_DATA_KEY)
+            val data = readCompressedNbtFile(file).readCompound(SAVED_DATA_KEY)
             check(!data.isEmpty) { "The table location index $file has no saved data" }
             val entries = MahjongTableLocationsSavedData.fromNbt(data).entries.associate { it.tableId to it.location }
             tables.forEach { (id, table) ->
@@ -142,7 +146,7 @@ internal class AutotestEarlyTableLoads {
     suspend fun AutotestServerContext.verify(server: MinecraftServer) {
         val failure = preparationFailure
         if (!check("The table location index was removed before the server started", failure == null, failure)) return
-        val spawn = ChunkPos(server.overworld().sharedSpawnPos)
+        val spawn = chunkPosOf(server.overworld().spawnPosition)
         check("The spawn chunk is the one the first phase recorded", spawn == recordedSpawn, "now $spawn, recorded $recordedSpawn")
         val record = tables.values
         val radius = spawnChunkRadius(server)
@@ -177,8 +181,7 @@ internal class AutotestEarlyTableLoads {
      * @return 檔案路徑。
      */
     private fun indexFile(server: MinecraftServer): Path = server.getWorldPath(LevelResource.ROOT)
-        .resolve("data")
-        .resolve("${MahjongTableLocationsSavedData.STORAGE_KEY}.dat")
+        .resolve(savedDataPath(MahjongTableLocationsSavedData.STORAGE_KEY))
 
     private companion object {
         /** 持久化資料檔中放資料本身的鍵。 */

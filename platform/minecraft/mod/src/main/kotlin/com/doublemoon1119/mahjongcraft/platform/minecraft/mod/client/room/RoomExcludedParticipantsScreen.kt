@@ -106,7 +106,7 @@ internal class RoomExcludedParticipantsScreen(
         height = FormScreenLayout.BUTTON_HEIGHT,
     ).build().also {
         it.icon = PixelIcon.CROSS
-        it.tooltip = Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.ALLOW_REJOINING))
+        it.setTooltip(Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.ALLOW_REJOINING)))
         it.active = item !in pending
     }
 
@@ -120,14 +120,14 @@ internal class RoomExcludedParticipantsScreen(
                     readRoom()?.excludedPlayerIds.orEmpty().forEach { pending[it] = clock.now() + CONFIRMATION_TIMEOUT }
                     allowAll()
                 }
-                minecraft?.setScreen(this@RoomExcludedParticipantsScreen)
+                gameClient?.setScreen(this@RoomExcludedParticipantsScreen)
             },
             Component.translatable(MinecraftRoomScreenKeys.ALLOW_ALL_REJOINING),
             Component.translatable(MinecraftRoomScreenKeys.ALLOW_ALL_CONFIRMATION),
         ) {
             override fun isPauseScreen(): Boolean = false
         }
-        minecraft?.setScreen(confirmation)
+        gameClient?.setScreen(confirmation)
     }
 
     override fun tick() {

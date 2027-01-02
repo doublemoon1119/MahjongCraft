@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.standNorthOfTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.selectFirstHotbarSlot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
@@ -86,7 +88,7 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         val player = checkNotNull(client.player)
         val position = stepTable.position
         if (!context.standNorthOfTable(distance = 2.5, pitch = 30f)) return
-        player.inventory.selected = 0
+        player.selectFirstHotbarSlot()
         if (!context.clearInventory()) return
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return
         if (!context.check("Holding a wooden table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return
@@ -108,7 +110,7 @@ internal object AutotestReopenWorldsStep : AutotestStep {
         val playerId = player.uuid.toKotlinUuid()
         val room = second.services.roomRepository.getRoom(tableId)
         context.check("The server's room has the player", room?.playerIds?.contains(playerId) == true, "$room")
-        val expected = TableLocation(dimensionId = Level.OVERWORLD.location().toString(), x = position.x, y = position.y, z = position.z)
+        val expected = TableLocation(dimensionId = Level.OVERWORLD.keyId.toString(), x = position.x, y = position.y, z = position.z)
         val location = second.services.tableLocationRegistry.get(tableId)?.location
         context.check("The server registers the table where it was placed in the second world", location == expected, "$location")
     }

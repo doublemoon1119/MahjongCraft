@@ -13,8 +13,8 @@ class CameraFacingTest {
             val camera = TestCamera().apply { look(yaw, pitch) }
             val facing = cameraFacingRotation(camera.rotation())
 
-            assertClose(Vector3f(camera.lookVector), facing.transform(Vector3f(0f, 0f, 1f)), "look at $yaw, $pitch")
-            assertClose(Vector3f(camera.upVector), facing.transform(Vector3f(0f, 1f, 0f)), "up at $yaw, $pitch")
+            assertClose(Vector3f(camera.lookDirection), facing.transform(Vector3f(0f, 0f, 1f)), "look at $yaw, $pitch")
+            assertClose(Vector3f(camera.upDirection), facing.transform(Vector3f(0f, 1f, 0f)), "up at $yaw, $pitch")
         }
     }
 

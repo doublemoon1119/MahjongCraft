@@ -2,7 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.SavedDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.computeSavedData
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.prepareSavedDataFile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.worldSavedData
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.level.saveddata.SavedData
@@ -29,8 +30,8 @@ internal fun <S : SavedData> loadSavedDataStrict(
     decode: (CompoundTag) -> S,
     create: () -> S,
 ): S = loadSavedDataStrict(
-    manager = server.overworld().dataStorage,
-    dataFile = server.getWorldPath(LevelResource.ROOT).resolve(savedDataPath(key)),
+    manager = server.worldSavedData,
+    dataFile = prepareSavedDataFile(worldDirectory = server.getWorldPath(LevelResource.ROOT), key = key),
     key = key,
     decode = decode,
     create = create,

@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.Exampl
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatAttempt
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatSupportCleanup
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.rideForced
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -51,19 +53,19 @@ class ExampleChairSeatService {
         val originalYaw = rider.yRot
         val originalPitch = rider.xRot
         val seat = ExampleChairSeatEntity(ExampleFurnitureEntities.chairSeat, world).apply {
-            moveTo(
-                pos.x + 0.5,
-                ExampleSeatGeometry.chairSeatY(pos.y),
-                pos.z + 0.5,
-                yaw,
-                0.0f,
+            placeAt(
+                x = pos.x + 0.5,
+                y = ExampleSeatGeometry.chairSeatY(pos.y),
+                z = pos.z + 0.5,
+                yRot = yaw,
+                xRot = 0.0f,
             )
             markOccupancyChecked()
         }
         return ExampleSeatAttempt.run(
             create = { seat },
             spawn = { world.addFreshEntity(it) },
-            mount = { rider.startRiding(it, true) },
+            mount = { rider.rideForced(it) },
             finish = {
                 it.positionRider(rider)
                 faceTable(rider, yaw)
@@ -80,12 +82,12 @@ class ExampleChairSeatService {
                         originalPitch,
                     )
                 } else {
-                    rider.moveTo(
-                        originalX,
-                        originalY,
-                        originalZ,
-                        originalYaw,
-                        originalPitch,
+                    rider.placeAt(
+                        x = originalX,
+                        y = originalY,
+                        z = originalZ,
+                        yRot = originalYaw,
+                        xRot = originalPitch,
                     )
                 }
             },
@@ -145,12 +147,12 @@ class ExampleChairSeatService {
                 rider.xRot,
             )
         } else {
-            rider.moveTo(
-                rider.x,
-                rider.y,
-                rider.z,
-                yaw,
-                rider.xRot,
+            rider.placeAt(
+                x = rider.x,
+                y = rider.y,
+                z = rider.z,
+                yRot = yaw,
+                xRot = rider.xRot,
             )
         }
     }

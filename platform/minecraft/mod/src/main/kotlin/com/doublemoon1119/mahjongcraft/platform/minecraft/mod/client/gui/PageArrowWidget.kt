@@ -27,7 +27,7 @@ internal class PageArrowWidget(
     private val action: () -> Unit,
 ) : CanvasButton(x, y, width, height, message) {
     init {
-        tooltip = Tooltip.create(message)
+        setTooltip(Tooltip.create(message))
     }
 
     override fun press() = action()

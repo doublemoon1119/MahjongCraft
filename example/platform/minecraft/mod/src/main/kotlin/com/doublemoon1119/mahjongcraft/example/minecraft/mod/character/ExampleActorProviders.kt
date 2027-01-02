@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 import com.doublemoon1119.mahjongcraft.example.ai.ExampleAiStrategyIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleActorAuthorization
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharacters
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.createDetached
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
@@ -35,6 +36,6 @@ internal object ExampleActorProviders {
     /** 自有代理不保存，由框架的生成及清理流程管理。不是一般房間的外觀選單。 */
     val OWNED: AiCharacterProvider = AiCharacterProvider { context ->
         if (context.participant != null) return@AiCharacterProvider null
-        ExampleActors.proxyType.create(context.world)?.let { ExampleActorHandle(it, AiCharacterOwnership.OWNED) }
+        ExampleActors.proxyType.createDetached(context.world)?.let { ExampleActorHandle(it, AiCharacterOwnership.OWNED) }
     }
 }

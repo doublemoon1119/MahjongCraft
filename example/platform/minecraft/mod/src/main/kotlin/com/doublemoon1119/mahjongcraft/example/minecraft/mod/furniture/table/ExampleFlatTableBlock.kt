@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -12,7 +13,6 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.RenderShape
 import net.minecraft.world.level.block.SimpleWaterloggedBlock
@@ -107,17 +107,7 @@ class ExampleFlatTableBlock(
     }
 
     /** 任何一格被換成其他方塊時，趁中央的方塊實體仍存在請 MahjongCraft 清理，再移除其餘格子。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onRemove(
-        state: BlockState,
-        world: Level,
-        pos: BlockPos,
-        newState: BlockState,
-        moved: Boolean,
-    ) {
-        if (!world.isClientSide && !state.`is`(newState.block)) removeTable(world, pos, state)
-        super.onRemove(state, world, pos, newState, moved)
-    }
+    override fun beforeReplaced(state: BlockState, world: ServerLevel, pos: BlockPos) = removeTable(world, pos, state)
 
     /**
      * 清理一次整張桌子並移除仍存在的其餘格子。被移除的格子不掉落物品，含水的格子留下水。
@@ -162,20 +152,6 @@ class ExampleFlatTableBlock(
     /** 含水時回報水源的流體狀態。 */
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getFluidState(state: BlockState): FluidState = state.waterloggedFluidState()
-
-    /** 含水時排程水流更新。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun updateShape(
-        state: BlockState,
-        direction: Direction,
-        neighborState: BlockState,
-        world: LevelAccessor,
-        pos: BlockPos,
-        neighborPos: BlockPos,
-    ): BlockState {
-        state.scheduleWaterTickIfWaterlogged(world, pos)
-        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
-    }
 
     /** 宣告格子位置、朝向與含水狀態。 */
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {

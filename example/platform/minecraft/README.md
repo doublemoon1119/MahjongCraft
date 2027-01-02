@@ -22,6 +22,9 @@ It uses the same compiler, Java and Minecraft version policies as the main proje
     - [Minecraft 1.21.1 mod](v1.21.1/mod/README.md)
     - [Fabric 1.21.1 adapter](v1.21.1/fabric/README.md)
     - [NeoForge 1.21.1 adapter](v1.21.1/neoforge/README.md)
+  - Minecraft 26.1.2:
+    - [Minecraft 26.1.2 mod](v26.1.2/mod/README.md)
+    - [Fabric 26.1.2 adapter](v26.1.2/fabric/README.md)
 
 The common extension registers the pairing rule, custom tile and Tsumogiri strategy.
 Minecraft presentation adds room settings, hand-reveal and exchange prompts, settlement text,
@@ -44,6 +47,7 @@ Choose a supported target and its example loader project:
 - Forge 1.20.1: `minecraft-v1.20.1-forge`, `:example-minecraft_v1.20.1_forge`
 - Fabric 1.21.1: `minecraft-v1.21.1-fabric`, `:example-minecraft_v1.21.1_fabric`
 - NeoForge 1.21.1: `minecraft-v1.21.1-neoforge`, `:example-minecraft_v1.21.1_neoforge`
+- Fabric 26.1.2: `minecraft-v26.1.2-fabric`, `:example-minecraft_v26.1.2_fabric`
 
 The commands below use the Fabric 1.20.1 adapter as an example. Run them from the repository root.
 
@@ -81,7 +85,8 @@ Follow these steps to check that a world keeps its MahjongCraft data while the e
    and disable MahjongCraft actions that would write authoritative match data. It must not replace the
    authoritative state with an empty file. Do not break or remove the fixture table while the example is
    absent; that would test missing native content rather than extension recovery.
-4. Stop and compare the SHA-256 of `data/mahjongcraft_authoritative_state.dat` with the backup.
+4. Stop and compare the SHA-256 of `data/mahjongcraft_authoritative_state.dat` with the backup. On
+   Minecraft 26.1.2 the file is `data/mahjongcraft/authoritative_state.dat`.
    Restore the same example JAR in the same instance and verify that the original venue and match IDs,
    settings and scores return, and that play can continue. Keep the backup and logs if they do not.
 

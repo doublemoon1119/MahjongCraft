@@ -42,6 +42,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.shownCenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.dragMouse
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.releaseKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
@@ -49,6 +51,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.releaseMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
@@ -202,7 +207,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         scrollScreen(checkNotNull(client.screen), 0.0, 0.0, -ZOOM_NOTCHES)
         check("The camera returns to its distance", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
 
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_T, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_T, 0, 0)
         check("The chat key opens the chat", waitUntil(MOUSE_MODE_TICKS) { client.screen is ChatScreen })
         check("The mode goes on behind the chat", mouseMode.isActive && mouseModeCamera.isAway)
         client.setScreen(null)
@@ -212,7 +217,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         checkHiddenWall(tableId)
         checkLayoutEditing()
 
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_ESCAPE, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_ESCAPE, 0, 0)
         check("Escape leaves the mode", waitUntil(MOUSE_MODE_TICKS) { !mouseMode.isActive && client.screen == null })
         check("The camera returns to the player", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseModeCamera.isAway })
 
@@ -236,10 +241,10 @@ internal object AutotestMouseModeStep : AutotestStep {
         AutotestCursor.placeAt(client, point.first, point.second)
         waitUntil(MOUSE_MODE_TICKS) { (client.hitResult as? EntityHitResult)?.entity === entity }
         val screen = checkNotNull(client.screen)
-        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         waitTicks(NOTHING_HAPPENS_TICKS)
         check("Pressing a tile does not discard it yet", ownPlayer(tableId)?.hand == hand)
-        screen.mouseReleased(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.releaseMouseButton(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         val discarded = waitUntil {
             val player = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }
             player?.discardPile?.entries?.lastOrNull()?.tile?.id == chosen.id
@@ -263,15 +268,15 @@ internal object AutotestMouseModeStep : AutotestStep {
         AutotestCursor.placeAt(client, x.roundToInt(), y.roundToInt())
         waitTicks(POINTING_TICKS)
         val screen = checkNotNull(client.screen)
-        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(x, y, InputConstants.MOUSE_BUTTON_LEFT)
         check("A press does not change the scores at once", !mouseMode.comparesScores(client))
         check("Holding an empty area compares the scores", waitUntil(MOUSE_MODE_TICKS) { mouseMode.comparesScores(client) })
         screenshot("comparing")
-        screen.mouseReleased(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.releaseMouseButton(x, y, InputConstants.MOUSE_BUTTON_LEFT)
         check("Releasing shows the scores again", !mouseMode.comparesScores(client))
         // 緊接著點一下。前面的放開如果也算點擊，就會合成連點兩下。
-        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
-        screen.mouseReleased(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.releaseMouseButton(x, y, InputConstants.MOUSE_BUTTON_LEFT)
         waitTicks(NOTHING_HAPPENS_TICKS)
         check("Comparing the scores is not a double click", ownPlayer(tableId)?.hand == hand)
         configStore.save(config)
@@ -296,23 +301,23 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (!check("The place to drag to is on the screen", target != null) || target == null) return
 
         val screen = checkNotNull(client.screen)
-        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         listOf(target, point).forEach { screen.mouseMoved(it.first.toDouble(), it.second.toDouble()) }
-        screen.mouseReleased(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.releaseMouseButton(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         waitTicks(NOTHING_HAPPENS_TICKS)
         check("Dragging a tile back to its place does nothing", ownPlayer(tableId)?.hand == hand && arrangement.arranged == before && handSort.current())
 
-        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(point.first.toDouble(), point.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         AutotestCursor.placeAt(client, target.first, target.second)
         screen.mouseMoved((point.first + target.first) / 2.0, target.second.toDouble())
         // 拖曳中按到別的按鍵不會中斷拖曳，之後繼續跟著滑鼠。
-        screen.mouseClicked(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_RIGHT)
-        screen.mouseReleased(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_RIGHT)
+        screen.pressMouseButton(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_RIGHT)
+        screen.releaseMouseButton(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_RIGHT)
         screen.mouseMoved(target.first.toDouble(), target.second.toDouble())
         waitTicks(POINTING_TICKS)
         check("The dragged tile moves past the others", arrangement.isDragging && arrangement.arranged.indexOf(tileId) == before.indexOf(tileId) + DRAGGED_COLUMNS)
         screenshot("arranging")
-        screen.mouseReleased(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
+        screen.releaseMouseButton(target.first.toDouble(), target.second.toDouble(), InputConstants.MOUSE_BUTTON_LEFT)
         waitTicks(NOTHING_HAPPENS_TICKS)
         check("Dragging a tile does not discard it", ownPlayer(tableId)?.hand == hand)
         check("The new order stays", arrangement.arranged == before.toMutableList().apply { add(before.indexOf(tileId) + DRAGGED_COLUMNS, removeAt(before.indexOf(tileId))) })
@@ -347,7 +352,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         waitTicks(NOTHING_HAPPENS_TICKS)
         check("The wheel over the panel does not move the camera", mouseModeCamera.target == changed)
 
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_ESCAPE, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_ESCAPE, 0, 0)
         check("Escape closes only the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) == null } && inMouseMode())
 
         if (!clickSetting(settings)) return
@@ -361,7 +366,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("More settings opens the client settings", waitUntil(MOUSE_MODE_TICKS) { client.screen is MahjongClientConfigScreen })
         checkNotNull(client.screen).onClose()
         check("Closing the client settings returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_ESCAPE, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_ESCAPE, 0, 0)
         AutotestCursor.release()
     }
 
@@ -462,9 +467,9 @@ internal object AutotestMouseModeStep : AutotestStep {
         val endX = toX + 2.0
         val endY = toY + 2.0
         AutotestCursor.placeAt(client, endX.toInt(), endY.toInt())
-        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
-        screen.mouseDragged(endX, endY, InputConstants.MOUSE_BUTTON_LEFT, endX - x, endY - y)
-        if (releases) screen.mouseReleased(endX, endY, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.pressMouseButton(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.dragMouse(endX, endY, InputConstants.MOUSE_BUTTON_LEFT, endX - x, endY - y)
+        if (releases) screen.releaseMouseButton(endX, endY, InputConstants.MOUSE_BUTTON_LEFT)
     }
 
     /**
@@ -594,15 +599,15 @@ internal object AutotestMouseModeStep : AutotestStep {
         val options = client.options
         try {
             // 按住時會重複收到按鍵，只切換一次。
-            repeat(KEY_REPEATS) { checkNotNull(client.screen).keyPressed(InputConstants.KEY_F1, 0, 0) }
-            checkNotNull(client.screen).keyReleased(InputConstants.KEY_F1, 0, 0)
+            repeat(KEY_REPEATS) { checkNotNull(client.screen).pressKey(InputConstants.KEY_F1, 0, 0) }
+            checkNotNull(client.screen).releaseKey(InputConstants.KEY_F1, 0, 0)
             check("F1 hides the interface", options.hideGui && inMouseMode())
             screenshot("interface-hidden")
             AutotestMouse.click(client, button.first, button.second)
             waitTicks(NOTHING_HAPPENS_TICKS)
             check("A hidden button cannot be clicked", unchanged())
-            checkNotNull(client.screen).keyPressed(InputConstants.KEY_F1, 0, 0)
-            checkNotNull(client.screen).keyReleased(InputConstants.KEY_F1, 0, 0)
+            checkNotNull(client.screen).pressKey(InputConstants.KEY_F1, 0, 0)
+            checkNotNull(client.screen).releaseKey(InputConstants.KEY_F1, 0, 0)
             check("F1 shows the interface again", !options.hideGui)
         } finally {
             options.hideGui = false

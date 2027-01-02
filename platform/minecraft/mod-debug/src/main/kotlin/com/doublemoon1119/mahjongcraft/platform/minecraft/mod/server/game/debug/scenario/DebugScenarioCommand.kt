@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -156,7 +157,7 @@ class DebugScenarioCommand(
             val outcome = when (val loaded = loader.loadHeld(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId, hold = hold, shape = shape, expectedMatchId = expectedMatchId)) {
                 is DebugHeldScenarioOutcome.Rejected -> loaded
                 is DebugHeldScenarioOutcome.Held -> withContext(dispatchers.main) {
-                    val missing = loaded.handTileIds.filter { ManagedTileEntityIds.find(player.serverLevel(), loaded.matchId, it) == null }
+                    val missing = loaded.handTileIds.filter { ManagedTileEntityIds.find(player.serverWorld, loaded.matchId, it) == null }
                     if (missing.isEmpty()) {
                         loaded
                     } else {

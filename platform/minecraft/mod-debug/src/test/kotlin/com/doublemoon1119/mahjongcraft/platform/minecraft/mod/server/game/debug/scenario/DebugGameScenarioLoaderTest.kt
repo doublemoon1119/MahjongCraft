@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.StorePresentationMatchLookup
@@ -74,6 +75,10 @@ import kotlin.uuid.Uuid
 
 /** [DebugGameScenarioLoader] 走權威儲存載入完整開局情境，被別的情境取代時整個指令停止。 */
 class DebugGameScenarioLoaderTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 單獨載入莊家起手有花的情境：以實際採用的對局提交呈現，權威儲存指派身分後仍以重讀的局面開啟局首選擇，載入器再交接計時並同步場地。 */
     @Test
     fun `a dealer flower load opens the round-start decision`() = runBlocking {

@@ -17,6 +17,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
@@ -104,7 +106,7 @@ internal object AutotestSaveStep : AutotestStep {
         if (!context.check("Still seated at the table in a game", inGame)) return
         val ready = context.waitUntil { context.onServer { server -> AutotestWorldServices.services(server).tableSourceRegistry.get(tableId) is TableSource.Ready } }
         if (!context.check("The table is available again", ready)) return
-        val found = context.onServer { server -> tiles(server, tableId).let { tiles -> tiles.size to tiles.count { TAKEOVER_MARKER in it.tags } } }
+        val found = context.onServer { server -> tiles(server, tableId).let { tiles -> tiles.size to tiles.count { TAKEOVER_MARKER in it.commandTags } } }
         context.onServer { server -> tiles(server, tableId).forEach { it.removeTag(TAKEOVER_MARKER) } }
         if (!context.check("The saved tiles are taken over instead of being laid out again", found == marked to marked, "${found.second} of ${found.first} tiles marked, $marked before saving")) return
         // 兩支牌尺在同一個位置、同一個實體區段，一起載入：等沒登記的那支載入後，登記的那支若有保存也已經載入。
@@ -130,7 +132,7 @@ internal object AutotestSaveStep : AutotestStep {
     private fun spawnRulers(server: MinecraftServer, player: ServerPlayer): Pair<UUID, UUID>? {
         val level = server.overworld()
         fun ruler(): MahjongRulerEntity? = MahjongRulerEntity(type = ModEntities.mahjongRuler, world = level).takeIf { ruler ->
-            ruler.moveTo(player.x, player.y, player.z + RULER_DISTANCE, 0f, 0f)
+            ruler.placeAt(player.x, player.y, player.z + RULER_DISTANCE, 0f, 0f)
             level.addFreshEntity(ruler) && level.getEntity(ruler.uuid) === ruler
         }
         val preview = ruler() ?: return null

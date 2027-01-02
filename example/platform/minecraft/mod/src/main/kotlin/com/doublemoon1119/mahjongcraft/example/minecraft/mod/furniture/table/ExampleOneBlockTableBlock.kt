@@ -5,12 +5,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.RenderShape
 import net.minecraft.world.level.block.SimpleWaterloggedBlock
@@ -68,17 +68,7 @@ class ExampleOneBlockTableBlock(
     ): InteractionResult = MahjongTables.interact(world, pos, state, player, hit)
 
     /** 方塊被換成其他方塊時，趁方塊實體仍存在請 MahjongCraft 清理整局呈現。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onRemove(
-        state: BlockState,
-        world: Level,
-        pos: BlockPos,
-        newState: BlockState,
-        moved: Boolean,
-    ) {
-        if (!state.`is`(newState.block)) MahjongTables.onControllerRemoved(world, pos)
-        super.onRemove(state, world, pos, newState, moved)
-    }
+    override fun beforeReplaced(state: BlockState, world: ServerLevel, pos: BlockPos) = MahjongTables.onControllerRemoved(world, pos)
 
     /** 放置時讓桌子朝向玩家，放在水源中時含水。 */
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState = defaultBlockState()
@@ -106,20 +96,6 @@ class ExampleOneBlockTableBlock(
     /** 含水時回報水源的流體狀態。 */
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getFluidState(state: BlockState): FluidState = state.waterloggedFluidState()
-
-    /** 含水時排程水流更新。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun updateShape(
-        state: BlockState,
-        direction: Direction,
-        neighborState: BlockState,
-        world: LevelAccessor,
-        pos: BlockPos,
-        neighborPos: BlockPos,
-    ): BlockState {
-        state.scheduleWaterTickIfWaterlogged(world, pos)
-        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
-    }
 
     /** 宣告朝向與含水狀態。 */
     override fun createBlockStateDefinition(builder: StateDefinition.Builder<Block, BlockState>) {

@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.operatorPermissions
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +36,10 @@ import kotlin.uuid.Uuid
 
 /** 驗證 rule decision 的非同步補全在工作未開始就取消、執行中取消與查詢失敗時都會完成，回傳空的候選。 */
 class DebugDecisionSuggestionTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** JDK 內部用來略過建構子配置物件的工具。 */
     private val unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe
 
@@ -117,7 +123,7 @@ class DebugDecisionSuggestionTest {
             Vec3.ZERO,
             Vec2.ZERO,
             unsafe.allocateInstance(ServerLevel::class.java) as ServerLevel,
-            ADMIN_PERMISSION_LEVEL,
+            operatorPermissions(ADMIN_PERMISSION_LEVEL),
             "test",
             Component.literal("test"),
             unsafe.allocateInstance(DedicatedServer::class.java) as DedicatedServer,

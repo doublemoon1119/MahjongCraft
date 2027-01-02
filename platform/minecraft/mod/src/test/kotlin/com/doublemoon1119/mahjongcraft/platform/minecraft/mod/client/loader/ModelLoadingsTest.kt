@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.unbakedModelOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.minecraft.client.renderer.block.model.BlockModel
 import net.minecraft.client.resources.model.UnbakedModel
 import net.minecraft.server.packs.resources.ResourceManager
 import java.util.concurrent.CompletableFuture
@@ -17,8 +17,8 @@ class ModelLoadingsTest {
     /** 準備後交出要額外載入的模型，並為這次準備的 ID 提供模型。其他 ID 交回原版。 */
     @Test
     fun `prepares each reload and resolves only prepared models`() {
-        val first = BlockModel.fromString("{}")
-        val second = BlockModel.fromString("{}")
+        val first = unbakedModelOf(name = "test", json = "{}")
+        val second = unbakedModelOf(name = "test", json = "{}")
         val loading = FixedModelLoading()
         ModelLoadings.add(loading)
 

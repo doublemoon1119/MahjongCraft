@@ -41,7 +41,7 @@ internal class ServerConfigConfirmationScreen(
 
     /** Esc 返回編輯，不套用。 */
     override fun onClose() {
-        minecraft?.setScreen(previousScreen)
+        gameClient?.setScreen(previousScreen)
     }
 
     override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {

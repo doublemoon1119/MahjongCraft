@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigShowMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -135,7 +136,7 @@ class DebugTextCommand(
             playerId = player.uuid.toKotlinUuid(),
             feedback = MinecraftPlayerFeedback.GameCreated(
                 location = TableLocation(
-                    dimensionId = player.level().dimension().location().toString(),
+                    dimensionId = player.level().dimension().keyId.toString(),
                     x = player.blockX,
                     y = player.blockY,
                     z = player.blockZ,

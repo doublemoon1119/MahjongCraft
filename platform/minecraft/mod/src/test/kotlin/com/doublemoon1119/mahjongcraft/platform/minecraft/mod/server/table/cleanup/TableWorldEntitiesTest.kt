@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBoots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import net.minecraft.core.BlockPos
@@ -52,7 +53,7 @@ class TableWorldEntitiesTest {
     @Test
     fun `stale copy does not exclude by coordinates of another dimension`() {
         val entities = TableWorldEntities(listOf(clearer))
-        val current = TableLocation(Level.NETHER.location().toString(), CURRENT_POS.x, CURRENT_POS.y, CURRENT_POS.z)
+        val current = TableLocation(Level.NETHER.keyId.toString(), CURRENT_POS.x, CURRENT_POS.y, CURRENT_POS.z)
 
         val found = entities.findStaleCopyEntities(overworld, tableId, STALE_POS, current)
 
@@ -64,7 +65,7 @@ class TableWorldEntitiesTest {
     @Test
     fun `stale copy is a removal whose index points elsewhere`() {
         val entities = TableWorldEntities(listOf(clearer))
-        val sameCoordsInNether = TableLocation(Level.NETHER.location().toString(), STALE_POS.x, STALE_POS.y, STALE_POS.z)
+        val sameCoordsInNether = TableLocation(Level.NETHER.keyId.toString(), STALE_POS.x, STALE_POS.y, STALE_POS.z)
 
         assertNull(entities.currentElsewhere(overworld, STALE_POS, null))
         assertNull(entities.currentElsewhere(overworld, STALE_POS, overworld.toTableLocation(STALE_POS)))

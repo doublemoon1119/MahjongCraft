@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.botRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -134,11 +136,11 @@ internal object AutotestRoomSettingsStep : AutotestStep {
         val rules = koin.get<GameConfigPresentationRegistry>().ruleModuleIds.toList()
         val selector = screenButtons().firstOrNull { button -> rules.any { rule -> names.find(rule)?.let(button.message::usesKey) == true } }
         if (!check("The rule selector is shown", selector != null)) return false
-        selector?.onPress()
+        selector?.pressNow()
         val screen = checkNotNull(client.screen)
-        repeat(rules.size) { screen.keyPressed(InputConstants.KEY_UP, 0, 0) }
-        repeat(rules.indexOf(ruleModuleId)) { screen.keyPressed(InputConstants.KEY_DOWN, 0, 0) }
-        screen.keyPressed(InputConstants.KEY_RETURN, 0, 0)
+        repeat(rules.size) { screen.pressKey(InputConstants.KEY_UP, 0, 0) }
+        repeat(rules.indexOf(ruleModuleId)) { screen.pressKey(InputConstants.KEY_DOWN, 0, 0) }
+        screen.pressKey(InputConstants.KEY_RETURN, 0, 0)
         val nameKey = checkNotNull(names.find(ruleModuleId))
         return check("The rule switches to $ruleModuleId", waitUntil { button(nameKey) != null })
     }

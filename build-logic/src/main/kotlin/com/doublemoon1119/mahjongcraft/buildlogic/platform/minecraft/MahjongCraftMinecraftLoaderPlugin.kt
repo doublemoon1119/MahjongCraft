@@ -96,8 +96,8 @@ class MahjongCraftMinecraftLoaderPlugin : Plugin<Project> {
  * 把這個模組交付給玩家的 JAR 接到 root 的 [CI_ARTIFACTS_TASK_NAME]。[MinecraftModPackagingExtension.distributable] 為否時不接。
  *
  * - 交付的是轉成執行時名稱後的 JAR：Fabric Loom 模組的 `remapJar`、ModDevGradle 舊版 Forge 模組的 `reobfJar`，
- *   都沒有時是 `jar`。
- * - 上述模組的 `jar` 使用開發時的名稱，不能交給玩家。
+ *   都沒有時是 `jar`，例如 Minecraft 沒有混淆的版本。
+ * - 有上述任務的模組，`jar` 使用開發時的名稱，不能交給玩家。
  * - root 沒有套用 target 管理外掛時（例如只建置部分專案的測試建置）不做任何事。
  *
  * @param packaging 這個模組的打包設定。
@@ -184,7 +184,8 @@ private const val LOOM_RUNTIME_JAVA_PROPERTY = "fabric.loom.runtimeJavaCompatibi
  * 建立開發執行時可選載入模組的 `devMods` 擴充。
  *
  * - 專案有宣告組合時，開關選中卻沒有宣告的組合，在專案設定完成後報錯。
- * - Fabric Loom 模組預設把選中的組合加入只在開發執行時載入的 `modLocalRuntime`。
+ * - Fabric Loom 模組預設把選中的組合加入只在開發執行時載入的 `modLocalRuntime`。Minecraft 沒有混淆的版本不需要重新
+ *   映射，Loom 直接提供 `localRuntime`。
  * - ModDevGradle 舊版 Forge 模組預設加入 `modRuntimeOnly`：模組先轉成開發時的名稱，只在執行時使用、不打包。
  * - ModDevGradle 的 NeoForge 模組預設加入 `localRuntime`：只有本模組的執行 classpath 繼承它，不打包，也不傳給依賴本模組的
  *   其他模組。NeoForge 的開發執行從執行 classpath 找到模組。
@@ -194,6 +195,9 @@ private fun Project.configureDevMods() {
     val devMods = extensions.create("devMods", MinecraftDevModsExtension::class.java, selected, dependencies, this)
     pluginManager.withPlugin(FABRIC_LOOM_PLUGIN_ID) {
         devMods.configurationName.convention(LOOM_LOCAL_RUNTIME_CONFIGURATION)
+    }
+    pluginManager.withPlugin(FABRIC_LOOM_UNOBFUSCATED_PLUGIN_ID) {
+        devMods.configurationName.convention(LOOM_UNOBFUSCATED_LOCAL_RUNTIME_CONFIGURATION)
     }
     pluginManager.withPlugin(MODDEV_LEGACY_FORGE_PLUGIN_ID) {
         devMods.configurationName.convention(MODDEV_REMAPPED_RUNTIME_CONFIGURATION)
@@ -226,6 +230,9 @@ private const val MODDEV_REMAPPED_RUNTIME_CONFIGURATION = "modRuntimeOnly"
 /** Fabric Loom 只在開發執行時載入、不打包也不發布的模組設定。 */
 private const val LOOM_LOCAL_RUNTIME_CONFIGURATION = "modLocalRuntime"
 
+/** 用於沒有混淆的 Minecraft 時，Fabric Loom 只在開發執行時載入、不打包也不發布的設定。 */
+private const val LOOM_UNOBFUSCATED_LOCAL_RUNTIME_CONFIGURATION = "localRuntime"
+
 /**
  * 讓這個模組的 Fabric Loom 重新映射任務使用整個建置共用的單一名額。其他任務照常並行。
  *
@@ -250,6 +257,9 @@ private const val MINECRAFT_REMAP_SERIALIZATION_SERVICE = "minecraftRemapSeriali
 
 /** Fabric Loom 的 plugin ID。 */
 private const val FABRIC_LOOM_PLUGIN_ID = "fabric-loom"
+
+/** 用於沒有混淆的 Minecraft 的 Fabric Loom 的 plugin ID，沒有重新映射的任務。 */
+private const val FABRIC_LOOM_UNOBFUSCATED_PLUGIN_ID = "net.fabricmc.fabric-loom"
 
 /** Fabric Loom 會讀取並重新映射 JAR 的任務。 */
 private val LOOM_REMAP_TASK_NAMES: Set<String> = setOf("remapJar", "remapSourcesJar")

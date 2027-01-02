@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -146,7 +147,7 @@ internal class MouseModeSettingsPanel(
         label = Component.translatable(labelKey),
         area = layout.footerButton(index, FOOTER_BUTTONS),
         press = press,
-    ).also { it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(descriptionKey))) }
+    ).also { it.setTooltip(Tooltip.create(ControlTooltip.description(Component.translatable(descriptionKey)))) }
 
     /** 看得到的選項。 */
     private fun shownRows(): List<ConfigRow> = rows.drop(scroll.index).take(layout.visibleRows)
@@ -214,7 +215,7 @@ internal class MouseModeSettingsPanel(
         val scrollbar = layout.scrollbar(scroll.index)
         val overScrollbar = isOpen && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)
         if (scroll.handlePress(button, overScrollbar, mouseY, scrollbar, onScrolled = {})) return
-        buttons.firstOrNull { it.isMouseOver(mouseX, mouseY) }?.mouseClicked(mouseX, mouseY, button)
+        buttons.firstOrNull { it.isMouseOver(mouseX, mouseY) }?.pressMouseButton(mouseX, mouseY, button)
     }
 
     /**

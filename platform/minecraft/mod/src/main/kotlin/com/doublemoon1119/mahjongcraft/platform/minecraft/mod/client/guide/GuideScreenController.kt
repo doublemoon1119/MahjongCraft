@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
@@ -11,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.modKeyMapping
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.mojang.blaze3d.platform.InputConstants
@@ -64,11 +64,9 @@ class GuideScreenController internal constructor(
         if (registered) return
         registered = true
         openKeyBinding = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftGuideScreenKeys.OPEN_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.UNKNOWN.value,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftGuideScreenKeys.OPEN_KEY,
+                keyCode = InputConstants.UNKNOWN.value,
             ),
         )
         events.onClientTickEnd(::tick)

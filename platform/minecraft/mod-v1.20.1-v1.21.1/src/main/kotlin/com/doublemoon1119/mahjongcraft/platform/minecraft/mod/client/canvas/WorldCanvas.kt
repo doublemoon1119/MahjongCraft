@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.Minecraft
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.client.resources.model.BakedModel
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
@@ -82,12 +84,19 @@ open class WorldCanvas(val consumers: MultiBufferSource) {
      * 畫出由資源包模型烘焙成的模型，不套用物品的顯示位置。
      *
      * @param model 模型。
-     * @param layer 繪製方式，貼圖必須是模型所在的圖集。
      * @param light 光照值。
      * @param overlay 受傷閃紅等覆蓋效果的值。
      * @param matrices 目前的座標轉換。
+     * @param layer 依模型貼圖所在的圖集決定繪製方式。
      */
-    fun bakedModel(model: BakedModel, layer: WorldLayer, light: Int, overlay: Int, matrices: PoseStack) = Minecraft.getInstance().itemRenderer.renderModelLists(model, ItemStack.EMPTY, light, overlay, matrices, consumers.getBuffer(layer))
+    fun bakedModel(model: BakedModel, light: Int, overlay: Int, matrices: PoseStack, layer: (Identifier) -> WorldLayer) = Minecraft.getInstance().itemRenderer.renderModelLists(
+        model,
+        ItemStack.EMPTY,
+        light,
+        overlay,
+        matrices,
+        consumers.getBuffer(layer(InventoryMenu.BLOCK_ATLAS)),
+    )
 
     /**
      * 畫出實體模型，以目前各部位的角度繪製。

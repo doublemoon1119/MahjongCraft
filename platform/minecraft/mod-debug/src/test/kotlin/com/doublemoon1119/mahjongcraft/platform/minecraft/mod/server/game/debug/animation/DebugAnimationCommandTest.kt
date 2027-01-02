@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.testDebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
@@ -13,6 +14,10 @@ import kotlin.test.assertTrue
 
 /** 驗證自由動畫子指令樹的 literal、參數結構與 tile 補全候選。 */
 class DebugAnimationCommandTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** 使用記憶體資產登記表的牌面補全支援。 */
     private val tilePreview = DebugTilePreviewSupport(MinecraftTileAssetRegistryImpl())
 

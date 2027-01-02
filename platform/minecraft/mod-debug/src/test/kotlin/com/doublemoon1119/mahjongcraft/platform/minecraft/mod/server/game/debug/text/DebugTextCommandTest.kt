@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.testDebugWorldCommands
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.commands.CommandSourceStack
@@ -10,6 +11,10 @@ import kotlin.test.assertNull
 
 /** 驗證訊息排版預覽子指令樹的 literal 與參數結構。 */
 class DebugTextCommandTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** `hovered_text` 保留六個訊息排版預覽節點。 */
     @Test
     fun `hovered text keeps every preview literal`() {

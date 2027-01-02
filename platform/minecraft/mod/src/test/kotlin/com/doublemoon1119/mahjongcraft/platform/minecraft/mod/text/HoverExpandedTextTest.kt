@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showTextOnHover
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
 import java.util.Optional
@@ -85,7 +85,7 @@ class HoverExpandedTextTest {
     /** 翻譯句子與它的參數帶著同一個提示時只展開一次，參數保留自己的顏色。 */
     @Test
     fun `expands a hover shared by a translation and its argument once`() {
-        val hover = HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("config/server.toml"))
+        val hover = showTextOnHover(Component.literal("config/server.toml"))
         val argument = Component.literal("File").withStyle(Style.EMPTY.withHoverEvent(hover).withColor(ChatFormatting.AQUA))
         val message = Component.translatable("Current settings %s", argument).withStyle(Style.EMPTY.withHoverEvent(hover))
 

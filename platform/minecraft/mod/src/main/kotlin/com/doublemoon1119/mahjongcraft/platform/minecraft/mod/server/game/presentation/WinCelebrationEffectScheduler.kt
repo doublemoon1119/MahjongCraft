@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.DecisionTimerScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
 import net.minecraft.server.level.ServerLevel
 import kotlin.random.Random
@@ -90,7 +91,7 @@ class WinCelebrationEffectScheduler(
                 endGameTime = endGameTime,
             )
             WinCelebrationEffectSteps.sounds(startGameTime).forEach { enqueue(step = it) }
-            moveTo(tile.x, tile.y, tile.z, 0.0f, 0.0f)
+            placeAt(tile.x, tile.y, tile.z, 0.0f, 0.0f)
         }
         val key = OwnedEffectTasks.Key(tableId = tableId, matchId = matchId, targetEntityId = targetEntityId)
         val task = Task(

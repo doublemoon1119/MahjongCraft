@@ -272,7 +272,7 @@ Common commands, each followed by what it runs. The sections below explain each 
   Minecraft EULA on your behalf (see [Automated Server Test](#automated-server-test)):
 
   ```shell
-  ./gradlew autotest "-PmahjongcraftTarget=minecraft-v1.20.1-fabric,minecraft-v1.20.1-forge,minecraft-v1.21.1-fabric,minecraft-v1.21.1-neoforge" "-PmahjongcraftAutotest=true"
+  ./gradlew autotest "-PmahjongcraftTarget=minecraft-v1.20.1-fabric,minecraft-v1.20.1-forge,minecraft-v1.21.1-fabric,minecraft-v1.21.1-neoforge,minecraft-v26.1.2-fabric" "-PmahjongcraftAutotest=true"
   ```
 
 - One loader's client and server tests at the same time, with a summary report: select only that target.
@@ -475,7 +475,8 @@ Each kind of run in detail:
 - The world upgrade test opens a world made by an older target on a newer one and checks that MahjongCraft's
   data survived Minecraft's upgrade; [Minecraft Persistence](persistence.md#minecraft-version-upgrades) lists the rules
   it guards. A target lists the targets it upgrades from under `upgrade-from` in its `targets.toml`; today
-  1.20.1 Fabric upgrades to 1.21.1 Fabric, and 1.20.1 Forge to 1.21.1 NeoForge.
+  1.20.1 Fabric upgrades to 1.21.1 Fabric and 26.1.2 Fabric, 1.21.1 Fabric to 26.1.2 Fabric, and 1.20.1 Forge
+  to 1.21.1 NeoForge.
 - Each half runs in its own build with one target selected. Neither `autotestServer` nor `autotest` runs it:
 
   ```shell
@@ -487,8 +488,9 @@ Each kind of run in detail:
   test's with a new run identifier. The port is the server test's port plus 200.
 - `autotestUpgradeCreate` starts the older target's server. A bot places a riichi table, opens a room, fills
   it with AI and starts a match as the dealer, which then waits for the bot's discard. Tiles with faces other
-  than the default and every scoring stick denomination go into a chest and the bot's inventory. The server
-  records the match progress and the items in `autotest-upgrade/report.json` and stops, which saves the world
+  than the default and every scoring stick denomination go into a chest and the bot's inventory. One finished match
+  is saved to the match history and one result to the bot's match data. The server records the match progress,
+  the items, the saved match and the match data in `autotest-upgrade/report.json` and stops, which saves the world
   and the bot. When every check passed, the task copies the world and the report to
   `build/autotest-upgrade/<target>/`.
 - `autotestUpgradeCheck` takes that world from the target named by `-PmahjongcraftUpgradeSource`, which must
@@ -498,6 +500,7 @@ Each kind of run in detail:
   - MahjongCraft's data is loaded, whatever name the loader gives the mod's data pack.
   - Every chest slot and, after the bot joins again, every inventory slot keeps its tile face or stick
     denomination.
+  - The saved match can be read with the same content, and the bot's match data shows the same numbers.
   - MahjongCraft logged no errors.
 - The task copies the report to `build/autotest-upgrade/<source>-to-<target>/` and fails with each failed
   check. Gradle stops a server that is still running after 15 minutes.
@@ -510,7 +513,7 @@ Each kind of run in detail:
   A loader module's `runClient` can still run its own client test directly:
 
   ```shell
-  ./gradlew autotest "-PmahjongcraftTarget=minecraft-v1.20.1-fabric,minecraft-v1.20.1-forge,minecraft-v1.21.1-fabric,minecraft-v1.21.1-neoforge" "-PmahjongcraftAutotest=true"
+  ./gradlew autotest "-PmahjongcraftTarget=minecraft-v1.20.1-fabric,minecraft-v1.20.1-forge,minecraft-v1.21.1-fabric,minecraft-v1.21.1-neoforge,minecraft-v26.1.2-fabric" "-PmahjongcraftAutotest=true"
   ```
 
 - The root `autotestClient` task runs only the client tests, choosing each target's client the same way, and

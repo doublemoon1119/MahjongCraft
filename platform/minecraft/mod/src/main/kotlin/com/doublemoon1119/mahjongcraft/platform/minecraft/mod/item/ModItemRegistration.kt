@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.itemProperties
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.registerItemStackFields
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
@@ -19,12 +20,12 @@ object ModItemRegistration {
      */
     fun register(registrar: ModRegistrar) {
         registerItemStackFields(registrar)
-        ModItems.mahjongDiceEntry = registrar.registerItem("mahjong_dice") { MahjongDiceItem(Item.Properties()) }
-        ModItems.mahjongTileEntry = registrar.registerItem("mahjong_tile") { MahjongTileItem(Item.Properties()) }
-        ModItems.mahjongHandbookEntry = registrar.registerItem("mahjong_handbook") { MahjongHandbookItem(Item.Properties()) }
-        ModItems.mahjongScoringStickEntry = registrar.registerItem("mahjong_scoring_stick") { MahjongScoringStickItem(Item.Properties()) }
+        ModItems.mahjongDiceEntry = registrar.registerItem("mahjong_dice") { MahjongDiceItem(it) }
+        ModItems.mahjongTileEntry = registrar.registerItem("mahjong_tile") { MahjongTileItem(it) }
+        ModItems.mahjongHandbookEntry = registrar.registerItem("mahjong_handbook") { MahjongHandbookItem(it) }
+        ModItems.mahjongScoringStickEntry = registrar.registerItem("mahjong_scoring_stick") { MahjongScoringStickItem(it) }
         ModItems.mahjongRulerEntries = MahjongRulerColor.entries.associateWith { color ->
-            registrar.registerItem(color.itemPath) { MahjongRulerItem(color, Item.Properties()) }
+            registrar.registerItem(color.itemPath) { MahjongRulerItem(color, it) }
         }
     }
 
@@ -32,12 +33,11 @@ object ModItemRegistration {
      * 以 MahjongCraft 命名空間登記一個 item。
      *
      * @param path item 的登記路徑。
-     * @param factory 建立 item 的函式。
+     * @param factory 以物品設定建立 item 的函式。
      * @return 登記完成後可讀取 item 的項目。
      */
-    private fun ModRegistrar.registerItem(path: String, factory: () -> Item): RegisteredEntry<Item> = register(
-        registry = Registries.ITEM,
-        id = resourceId(MinecraftModMetadata.MOD_ID, path),
-        factory = factory,
-    )
+    private fun ModRegistrar.registerItem(path: String, factory: (Item.Properties) -> Item): RegisteredEntry<Item> {
+        val id = resourceId(MinecraftModMetadata.MOD_ID, path)
+        return register(registry = Registries.ITEM, id = id) { factory(itemProperties(id)) }
+    }
 }

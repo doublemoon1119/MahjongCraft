@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": [
+    "${author}"
+  ],
+  "contact": {
+    "homepage": "${homepage}",
+    "sources": "${sources}",
+    "issues": "${issues}"
+  },
+  "license": "${license}",
+  "icon": "assets/${id}/icon.png",
+  "environment": "*",
+  "accessWidener": "mahjongcraft.accesswidener",
+  "mixins": [
+    "mahjongcraft.mixins.json",
+    "mahjongcraft.server.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "com.doublemoon1119.mahjongcraft.platform.fabric.MahjongCraftMod"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "com.doublemoon1119.mahjongcraft.platform.fabric.client.MahjongCraftModClient"
+      }
+    ],
+    "jade": [
+      "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.jade.client.MahjongCraftJadePlugin"
+    ],
+    "modmenu": [
+      {
+        "adapter": "kotlin",
+        "value": "com.doublemoon1119.mahjongcraft.platform.fabric.integration.modmenu.client.MahjongCraftModMenuIntegration"
+      }
+    ]
+  },
+  "suggests": {
+    "jade": "*",
+    "modmenu": "*"
+  },
+  "depends": {
+    "fabricloader": "${dependencyRequirements.fabricLoader}",
+    "fabric-api": "${dependencyRequirements.fabricApi}",
+    "minecraft": "${dependencyRequirements.minecraft}",
+    "fabric-language-kotlin": "${dependencyRequirements.fabricLanguageKotlin}"
+  }
+}

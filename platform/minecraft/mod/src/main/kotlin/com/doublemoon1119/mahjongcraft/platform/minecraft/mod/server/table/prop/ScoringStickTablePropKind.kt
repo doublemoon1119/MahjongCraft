@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import net.minecraft.server.level.ServerLevel
@@ -36,7 +37,7 @@ object ScoringStickTablePropKind : TablePropKind {
             ?: return null
         return MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply {
             tablePropRuleModuleId = target.ruleModuleId
-            moveTo(target.x, target.y, target.z, target.yaw, 0.0f)
+            placeAt(target.x, target.y, target.z, target.yaw, 0.0f)
             tablePropPlacementId = target.id
             this.denomination = denomination
         }

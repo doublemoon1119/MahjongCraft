@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.assignOperatorLevel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
@@ -329,7 +330,7 @@ abstract class DebugDevelopmentAssemblyContract {
         fun field(name: String) = unsafe.objectFieldOffset(CommandSourceStack::class.java.getDeclaredField(name))
         unsafe.putObject(source, field("source"), recipient)
         unsafe.putObject(source, field("server"), server)
-        unsafe.putInt(source, field("permissionLevel"), ADMIN_PERMISSION_LEVEL)
+        source.assignOperatorLevel(ADMIN_PERMISSION_LEVEL)
         return source
     }
 
@@ -502,6 +503,10 @@ abstract class DebugDevelopmentAssemblyContract {
         )
         return sources
     }
+
+    /** 建立指令與伺服器物件之前先初始化。 */
+    @BeforeTest
+    fun bootstrapBeforeTest() = bootstrapMinecraft()
 
     /**
      * 讓伺服器類別可以初始化。預設執行原版的初始化。

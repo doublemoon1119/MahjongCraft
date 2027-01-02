@@ -2,6 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.messageReceiver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.operatorPermissions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.prepareMessageReceiver
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
@@ -28,15 +31,15 @@ class CommandSourceRepliesTest {
     @Test
     fun `a deferred reply goes only to the player's current open connection`() {
         val server = WorldRuntimeTestSupport.server()
-        val requester = WorldRuntimeTestSupport.player(Uuid.random(), server)
+        val requester = WorldRuntimeTestSupport.player(Uuid.random(), server).apply { prepareMessageReceiver() }
         WorldRuntimeTestSupport.connect(requester, server)
         val source = source(server, requester)
 
-        assertSame(requester, source.forCurrentConnection()?.recipient())
+        assertSame(requester.messageReceiver, source.forCurrentConnection()?.recipient())
 
-        val relogged = WorldRuntimeTestSupport.player(requester.uuid.toKotlinUuid(), server)
+        val relogged = WorldRuntimeTestSupport.player(requester.uuid.toKotlinUuid(), server).apply { prepareMessageReceiver() }
         val connection = WorldRuntimeTestSupport.connect(relogged, server)
-        assertSame(relogged, source.forCurrentConnection()?.recipient())
+        assertSame(relogged.messageReceiver, source.forCurrentConnection()?.recipient())
 
         WorldRuntimeTestSupport.disconnect(connection)
         assertNull(source.forCurrentConnection(), "a reply went to a closed connection")
@@ -59,11 +62,11 @@ class CommandSourceRepliesTest {
      * @return 指令來源。
      */
     private fun source(server: MinecraftServer, entity: ServerPlayer?): CommandSourceStack = CommandSourceStack(
-        entity ?: CommandSource.NULL,
+        entity?.messageReceiver ?: CommandSource.NULL,
         Vec3.ZERO,
         Vec2.ZERO,
         WorldRuntimeTestSupport.allocate(ServerLevel::class.java),
-        ADMIN_PERMISSION_LEVEL,
+        operatorPermissions(ADMIN_PERMISSION_LEVEL),
         "test",
         Component.literal("test"),
         server,

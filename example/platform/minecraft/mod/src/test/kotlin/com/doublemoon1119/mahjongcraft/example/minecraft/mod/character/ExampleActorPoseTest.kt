@@ -1,11 +1,14 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import net.minecraft.core.Rotations
+import net.minecraft.nbt.ByteTag
 import net.minecraft.nbt.CompoundTag
-import net.minecraft.nbt.Tag
+import net.minecraft.nbt.FloatTag
+import net.minecraft.nbt.ListTag
+import net.minecraft.nbt.StringTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 /** 借用中的原生存檔保存原始姿態，而不是暫時揮手或停用重力的狀態。 */
 class ExampleActorPoseTest {
@@ -50,11 +53,14 @@ class ExampleActorPoseTest {
             putBoolean("NoGravity", true)
         }
         original.writeOriginal(nbt)
-        val pose = nbt.getCompound("Pose")
-        assertEquals(original.head, Rotations(pose.getList("Head", Tag.TAG_FLOAT.toInt())))
-        assertEquals(original.rightArm, Rotations(pose.getList("RightArm", Tag.TAG_FLOAT.toInt())))
-        assertEquals(original.rightLeg, Rotations(pose.getList("RightLeg", Tag.TAG_FLOAT.toInt())))
-        assertFalse(nbt.getBoolean("NoGravity"))
-        assertEquals("Named actor", nbt.getString("CustomName"))
+        val pose = assertIs<CompoundTag>(nbt.get("Pose"))
+        assertEquals(floats(4f, 8f, 0f), pose.get("Head"))
+        assertEquals(floats(-10f, 0f, 0f), pose.get("RightArm"))
+        assertEquals(floats(0f, 0f, 0f), pose.get("RightLeg"))
+        assertEquals(ByteTag.valueOf(false), nbt.get("NoGravity"))
+        assertEquals(StringTag.valueOf("Named actor"), nbt.get("CustomName"))
     }
+
+    /** 原版保存一組旋轉角度的格式：三個浮點數的清單。 */
+    private fun floats(vararg values: Float): ListTag = ListTag().apply { values.forEach { add(FloatTag.valueOf(it)) } }
 }

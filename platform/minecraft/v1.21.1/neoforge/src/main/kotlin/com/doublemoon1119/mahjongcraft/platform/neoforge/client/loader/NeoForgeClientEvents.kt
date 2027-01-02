@@ -29,9 +29,7 @@ import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.EntityHitResult
 import net.neoforged.bus.api.Event
 import net.neoforged.bus.api.EventPriority
@@ -178,11 +176,11 @@ object NeoForgeClientEvents : ClientEvents {
         }
     }
 
-    override fun onClientUseItem(listener: (LocalPlayer, ClientLevel, InteractionHand) -> InteractionResultHolder<ItemStack>) {
+    override fun onClientUseItem(listener: (LocalPlayer, ClientLevel, InteractionHand) -> InteractionResult) {
         listen<PlayerInteractEvent.RightClickItem> { event ->
             val level = event.level as? ClientLevel ?: return@listen
             val player = event.entity as? LocalPlayer ?: return@listen
-            val result = listener(player, level, event.hand).result
+            val result = listener(player, level, event.hand)
             if (result != InteractionResult.PASS) {
                 event.cancellationResult = result
                 event.isCanceled = true

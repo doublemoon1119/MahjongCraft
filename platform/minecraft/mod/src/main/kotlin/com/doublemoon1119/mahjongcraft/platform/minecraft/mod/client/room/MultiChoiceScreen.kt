@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.mojang.blaze3d.platform.InputConstants
@@ -82,7 +83,7 @@ internal class MultiChoiceScreen(
             refreshSelectionControls()
         }
         footerButton(MultiChoiceLayout.CANCEL, CommonComponents.GUI_CANCEL) { onClose() }.also {
-            it.tooltip = Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.MULTI_CHOICE_CANCEL_HINT).withStyle(ChatFormatting.GRAY))
+            it.setTooltip(Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.MULTI_CHOICE_CANCEL_HINT).withStyle(ChatFormatting.GRAY)))
         }
         doneButton = footerButton(MultiChoiceLayout.DONE, Component.translatable(MinecraftRoomScreenKeys.DONE)) {
             if (MultiChoiceSelection.canApply(selected, editor)) onApply(selected.toSet())
@@ -136,16 +137,18 @@ internal class MultiChoiceScreen(
         }
         val canApply = MultiChoiceSelection.canApply(selected, editor)
         doneButton?.active = canApply
-        doneButton?.tooltip = Tooltip.create(
-            if (canApply) {
-                Component.translatable(MinecraftRoomScreenKeys.MULTI_CHOICE_DONE_HINT).withStyle(ChatFormatting.GRAY)
-            } else {
-                Component.translatable(MinecraftRoomScreenKeys.SELECTION_OUT_OF_RANGE, editor.minimumCount, editor.maximumCount).withStyle(ChatFormatting.RED)
-            },
+        doneButton?.setTooltip(
+            Tooltip.create(
+                if (canApply) {
+                    Component.translatable(MinecraftRoomScreenKeys.MULTI_CHOICE_DONE_HINT).withStyle(ChatFormatting.GRAY)
+                } else {
+                    Component.translatable(MinecraftRoomScreenKeys.SELECTION_OUT_OF_RANGE, editor.minimumCount, editor.maximumCount).withStyle(ChatFormatting.RED)
+                },
+            ),
         )
         val canSelectAll = MultiChoiceSelection.canSelectAll(editor)
         selectAllButton?.active = canSelectAll
-        selectAllButton?.tooltip = if (canSelectAll) null else Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.SELECT_ALL_UNAVAILABLE, editor.maximumCount).withStyle(ChatFormatting.RED))
+        selectAllButton?.setTooltip(if (canSelectAll) null else Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.SELECT_ALL_UNAVAILABLE, editor.maximumCount).withStyle(ChatFormatting.RED)))
     }
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
@@ -165,8 +168,8 @@ internal class MultiChoiceScreen(
         if (button == InputConstants.MOUSE_BUTTON_LEFT && index != null) {
             val checkbox = checkboxes[editor.optionIds[index]]
             if (checkbox?.active == true) {
-                minecraft?.soundManager?.let(checkbox::playDownSound)
-                checkbox.onPress()
+                gameClient?.soundManager?.let(checkbox::playDownSound)
+                checkbox.pressNow()
                 setFocused(checkbox)
                 return true
             }
@@ -186,7 +189,7 @@ internal class MultiChoiceScreen(
 
     /** 放棄這次的勾選並返回房間設定頁。 */
     override fun onClose() {
-        minecraft?.setScreen(parent)
+        gameClient?.setScreen(parent)
     }
 
     override fun isPauseScreen(): Boolean = false

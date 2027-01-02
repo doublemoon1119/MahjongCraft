@@ -33,11 +33,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startBotMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.transparentHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.releaseKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MouseModeDealInTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.releaseMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -135,14 +139,14 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         checkSettingsList()
 
         val first = mouseModeCamera.target
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_RIGHT, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_RIGHT, 0, 0)
         check("The arrow key looks from the next seat", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != first })
         val turned = mouseModeCamera.target
         // 按住時會重複收到按鍵，只轉一次。
-        repeat(KEY_REPEATS) { checkNotNull(client.screen).keyPressed(InputConstants.KEY_RIGHT, 0, 0) }
+        repeat(KEY_REPEATS) { checkNotNull(client.screen).pressKey(InputConstants.KEY_RIGHT, 0, 0) }
         waitTicks(MOUSE_MODE_PAUSE_TICKS)
         check("Holding the arrow key turns only once", mouseModeCamera.target == turned)
-        checkNotNull(client.screen).keyReleased(InputConstants.KEY_RIGHT, 0, 0)
+        checkNotNull(client.screen).releaseKey(InputConstants.KEY_RIGHT, 0, 0)
         check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         check("The player on the side is shown", waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all { MouseModeHook.opacity(it) == 1f } })
         check("The next seat keeps the waits and the marked tiles", shownWaits(tableId, botId) > 0 && markedTiles(tableId) > 0)
@@ -275,7 +279,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
             check("The settings list shows the options for watching", shown(Component.translatable(MinecraftClientConfigScreenKeys.DISABLED)))
             check("The settings list leaves out the options for playing", !shown(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE_SINGLE)))
             screenshot("settings")
-            checkNotNull(client.screen).keyPressed(InputConstants.KEY_ESCAPE, 0, 0)
+            checkNotNull(client.screen).pressKey(InputConstants.KEY_ESCAPE, 0, 0)
             check("Escape closes the settings list while watching", waitUntil(MOUSE_MODE_TICKS) { !shown(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS)) } && inMouseMode())
         } finally {
             configStore.save(config)
@@ -294,15 +298,15 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
             check("The other hands lie flat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { flatHands(tableId) == SEAT_COUNT - 1 && mouseModeCameraSettled() }, "${flatHands(tableId)} hands")
             screenshot("laid-hands")
             val before = mouseModeCamera.target
-            checkNotNull(client.screen).keyPressed(InputConstants.KEY_RIGHT, 0, 0)
-            checkNotNull(client.screen).keyReleased(InputConstants.KEY_RIGHT, 0, 0)
+            checkNotNull(client.screen).pressKey(InputConstants.KEY_RIGHT, 0, 0)
+            checkNotNull(client.screen).releaseKey(InputConstants.KEY_RIGHT, 0, 0)
             check("The camera turns to another seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.target != before && mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
             check("Only the watched hand stands", waitUntil(MOUSE_MODE_CAMERA_TICKS) { flatHands(tableId) == SEAT_COUNT - 1 }, "${flatHands(tableId)} hands")
             drag(right = TURN_PIXELS, down = 0.0)
             check("Every hand lies flat while the camera is turned", waitUntil(MOUSE_MODE_CAMERA_TICKS) { flatHands(tableId) == SEAT_COUNT && mouseModeCameraSettled() }, "${flatHands(tableId)} hands")
             screenshot("laid-hands-turned")
-            checkNotNull(client.screen).keyPressed(InputConstants.KEY_RIGHT, 0, 0)
-            checkNotNull(client.screen).keyReleased(InputConstants.KEY_RIGHT, 0, 0)
+            checkNotNull(client.screen).pressKey(InputConstants.KEY_RIGHT, 0, 0)
+            checkNotNull(client.screen).releaseKey(InputConstants.KEY_RIGHT, 0, 0)
         } finally {
             configStore.save(config)
         }
@@ -340,8 +344,8 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The camera settles in the middle", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
         waitTicks(MOUSE_MODE_PAUSE_TICKS)
         screenshot("turned-middle")
-        checkNotNull(client.screen).keyPressed(InputConstants.KEY_LEFT, 0, 0)
-        checkNotNull(client.screen).keyReleased(InputConstants.KEY_LEFT, 0, 0)
+        checkNotNull(client.screen).pressKey(InputConstants.KEY_LEFT, 0, 0)
+        checkNotNull(client.screen).releaseKey(InputConstants.KEY_LEFT, 0, 0)
         check("The arrow key returns to the front of a seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
     }
 
@@ -359,9 +363,9 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         val screen = checkNotNull(client.screen)
         val x = client.window.guiScaledWidth / 2.0
         val y = client.window.guiScaledHeight / 2.0
-        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_RIGHT)
+        screen.pressMouseButton(x, y, InputConstants.MOUSE_BUTTON_RIGHT)
         screen.mouseMoved(x + right, y + down)
-        screen.mouseReleased(x + right, y + down, InputConstants.MOUSE_BUTTON_RIGHT)
+        screen.releaseMouseButton(x + right, y + down, InputConstants.MOUSE_BUTTON_RIGHT)
     }
 
     /**
