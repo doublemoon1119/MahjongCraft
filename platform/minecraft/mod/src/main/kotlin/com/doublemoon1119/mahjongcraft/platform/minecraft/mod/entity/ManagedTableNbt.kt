@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import kotlin.uuid.Uuid
@@ -14,9 +16,9 @@ object ManagedTableNbt {
      * @return 有效 UUID。欄位缺少、型別錯誤或內容無效時為 `null`。
      */
     fun read(nbt: CompoundTag): Uuid? {
-        if (!nbt.contains(NBT_KEY_MANAGED_TABLE_ID, Tag.TAG_STRING.toInt())) return null
+        if (!nbt.hasTag(NBT_KEY_MANAGED_TABLE_ID, Tag.TAG_STRING)) return null
         return try {
-            parseCanonicalUuid(nbt.getString(NBT_KEY_MANAGED_TABLE_ID))
+            parseCanonicalUuid(nbt.readString(NBT_KEY_MANAGED_TABLE_ID))
         } catch (_: IllegalArgumentException) {
             null
         }

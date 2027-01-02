@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
-import net.minecraft.resources.ResourceLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 
 /**
  * 一組模型用到的檔案。
@@ -9,10 +9,10 @@ import net.minecraft.resources.ResourceLocation
  * @property textures 模型使用的圖片檔案。
  */
 internal data class ModelAssets(
-    val definitions: Map<ResourceLocation, String>,
-    val textures: Set<ResourceLocation>,
+    val definitions: Map<Identifier, String>,
+    val textures: Set<Identifier>,
 ) {
     /** 用到的全部檔案。 */
-    val files: Set<ResourceLocation>
+    val files: Set<Identifier>
         get() = definitions.keys + textures
 }

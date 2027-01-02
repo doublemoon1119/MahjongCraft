@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 
@@ -24,7 +26,7 @@ internal object TileActionPopupKindNbt {
      * @return 欄位中的有效提示種類。欄位缺少、型別錯誤或名稱未知時為 [TileActionPopupKind.NONE]。
      */
     fun read(nbt: CompoundTag, key: String): TileActionPopupKind = when {
-        nbt.contains(key, Tag.TAG_STRING.toInt()) -> TileActionPopupKind.fromNameOrDefault(nbt.getString(key))
+        nbt.hasTag(key, Tag.TAG_STRING) -> TileActionPopupKind.fromNameOrDefault(nbt.readString(key))
 
         else -> TileActionPopupKind.NONE
     }

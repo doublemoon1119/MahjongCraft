@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
-import net.minecraft.client.gui.GuiGraphics
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -53,7 +53,7 @@ internal class UnsavedChangesConfirmationScreen(
     }
 
     /** 繪製確認標題與說明。不能套用時以原因取代說明，多行時往上排列。 */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         val message = changesPreview?.takeUnless { canApply } ?: Component.translatable(MinecraftClientConfigScreenKeys.UNSAVED_CHANGES_MESSAGE)
         val lines = font.split(message, width - 24)

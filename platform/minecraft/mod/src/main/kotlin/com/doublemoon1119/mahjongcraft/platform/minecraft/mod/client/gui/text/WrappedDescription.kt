@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
@@ -32,7 +32,7 @@ internal fun Font.wrapDescription(text: Component, width: Int): List<FormattedTe
  * @param subject 目前要捲動顯示的項目。沒有時為 null。
  */
 internal fun drawWrappedDescription(
-    context: GuiGraphics,
+    context: GuiCanvas,
     renderer: Font,
     lines: List<FormattedText>,
     visibleLines: Int,

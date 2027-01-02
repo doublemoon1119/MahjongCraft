@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDire
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import io.netty.buffer.Unpooled
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.dedicated.DedicatedServer
@@ -49,7 +49,7 @@ class AutotestPacketGateTest {
      * @param channel 頻道。
      * @param payload 封包的識別內容。
      */
-    private fun send(to: ServerPlayer, channel: ResourceLocation, payload: String) {
+    private fun send(to: ServerPlayer, channel: Identifier, payload: String) {
         val transport = ModPackets.transport
         val inner = PreparedPacket(channel, payload)
         transport.dispatch(to, if (transport === base) inner else PreparedPacket(channel, inner))
@@ -165,26 +165,26 @@ class AutotestPacketGateTest {
         /** 收到的封包內容，依收到順序。 */
         val payloads = mutableListOf<String>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf.toString(Charsets.UTF_8))
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf.toString(Charsets.UTF_8))
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
             payloads += packet.native.toString()
             delegate?.dispatch(player, packet)
         }
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
     }
 
     private companion object {
         /** 受扣的頻道。 */
-        val HELD: ResourceLocation = checkNotNull(ResourceLocation.tryParse("mahjongcraft:held"))
+        val HELD: Identifier = checkNotNull(Identifier.tryParse("mahjongcraft:held"))
 
         /** 不受扣的頻道。 */
-        val OTHER: ResourceLocation = checkNotNull(ResourceLocation.tryParse("mahjongcraft:other"))
+        val OTHER: Identifier = checkNotNull(Identifier.tryParse("mahjongcraft:other"))
 
         /**
          * 封包內容：一段 JSON 文字。

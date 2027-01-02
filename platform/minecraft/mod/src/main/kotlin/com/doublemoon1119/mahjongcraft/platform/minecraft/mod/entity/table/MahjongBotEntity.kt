@@ -96,10 +96,10 @@ class MahjongBotEntity(
     override fun canBeCollidedWith(): Boolean = true
 
     /** 角色由牌局恢復，不保存自訂世界狀態。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) = Unit
+    override fun writeSavedData(nbt: CompoundTag) = Unit
 
     /** 不從區塊 NBT 恢復代理。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) = Unit
+    override fun readSavedData(nbt: CompoundTag) = Unit
 
     /** 公開模型尺寸及本機動畫常數。 */
     companion object {

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSetting
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSettingCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSettingInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.appendValueChange
@@ -30,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -491,7 +491,7 @@ class ServerConfigScreen internal constructor(
     /** [setting] 在 [current] 中沒有作用的原因。有作用時為 null。 */
     private fun unavailableReason(setting: ServerConfigSetting, current: ServerConfigDraft): Component? = Component.translatable(MinecraftServerConfigScreenKeys.TIMEOUT_UNUSED).takeIf { current.isUnused(setting) }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val layout = layout()
@@ -533,7 +533,7 @@ class ServerConfigScreen internal constructor(
      * @param mouseY 游標垂直座標。
      * @return 游標下被截斷的名稱全文。沒有時為 null。
      */
-    private fun renderLabels(context: GuiGraphics, layout: FormScreenLayout, mouseX: Int, mouseY: Int): Component? {
+    private fun renderLabels(context: GuiCanvas, layout: FormScreenLayout, mouseX: Int, mouseY: Int): Component? {
         val current = draft ?: return null
         return rows(current).drop(rowScroll.index).take(layout.visibleFieldCount).mapIndexedNotNull { index, row ->
             val heading = (row as? ServerConfigRow.Standard)?.row is ConfigRow.Heading
@@ -561,22 +561,22 @@ class ServerConfigScreen internal constructor(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val scrollbar = scrollbar()
         val onScrollbar = scrollbar.maximumScroll > 0 && layout().isOverScrollbar(mouseX, mouseY)
-        return rowScroll.handlePress(button, onScrollbar, mouseY, scrollbar) { rebuildRequested = true } || super.mouseClicked(mouseX, mouseY, button)
+        return rowScroll.handlePress(button, onScrollbar, mouseY, scrollbar) { rebuildRequested = true } || super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScroll.handleDrag(button, mouseY, ::scrollbar) { rebuildRequested = true } || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScroll.handleDrag(button, mouseY, ::scrollbar) { rebuildRequested = true } || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束設定列表的捲軸拖曳。 */
     override fun endPointerDrags() {
         rowScroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         rowScroll.endDrag()
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 目前分類的捲軸。 */

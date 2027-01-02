@@ -16,6 +16,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import net.minecraft.nbt.CompoundTag
@@ -308,16 +310,16 @@ class MahjongAuthoritativeSavedData private constructor(
             migrations: ConsecutiveMigrations<CompoundTag>,
             characterCodec: AiCharacterMetadataCodec,
         ): MahjongAuthoritativeSavedData {
-            require(nbt.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) { "Authoritative saved data is missing its format version" }
+            require(nbt.hasTag(NBT_KEY_VERSION, Tag.TAG_INT)) { "Authoritative saved data is missing its format version" }
             val current = migrations.migrateNbt(nbt, NBT_KEY_VERSION)
-            require(current.contains(NBT_KEY_STATE, Tag.TAG_BYTE_ARRAY.toInt())) { "Authoritative saved state is missing its byte array payload" }
-            val decoded = codec.decode(current.getByteArray(NBT_KEY_STATE).decodeToString())
+            require(current.hasTag(NBT_KEY_STATE, Tag.TAG_BYTE_ARRAY)) { "Authoritative saved state is missing its byte array payload" }
+            val decoded = codec.decode(current.readByteArray(NBT_KEY_STATE).decodeToString())
             val snapshot = AuthoritativeStateSnapshot(decoded.rooms, decoded.games, decoded.historyRecordingState)
             val original = current.get(NBT_KEY_CHARACTERS)?.copy()
             var failure: Throwable? = null
             val metadata = try {
-                require(current.contains(NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY.toInt())) { "Character saved state is missing its byte array payload" }
-                characterCodec.decode(current.getByteArray(NBT_KEY_CHARACTERS).decodeToString(throwOnInvalidSequence = true)).also { loaded ->
+                require(current.hasTag(NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY)) { "Character saved state is missing its byte array payload" }
+                characterCodec.decode(current.readByteArray(NBT_KEY_CHARACTERS).decodeToString(throwOnInvalidSequence = true)).also { loaded ->
                     val rosters = snapshot.rooms.mapValues { (_, room) -> room.aiPlayerStrategyKeys.keys } +
                         snapshot.games.mapValues { (_, game) -> game.aiPlayerStrategyKeys.keys }
                     require(loaded.selections.mapValues { (_, players) -> players.keys } == rosters) { "Character selections do not match the saved rosters" }

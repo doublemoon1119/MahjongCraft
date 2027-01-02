@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
@@ -49,16 +51,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TILE_BACK_PREVIEW_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.culling.Frustum
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
-import net.minecraft.world.inventory.InventoryMenu
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
@@ -88,7 +84,7 @@ class WinSettlementPresentationEntityRenderer(
     private val tileAppearanceResolver: ClientTileAppearanceResolver,
     private val tileAssets: MinecraftTileAssetRegistry,
     private val continueClicks: SettlementContinueClicks,
-) : EntityRenderer<WinSettlementPresentationEntity>(context) {
+) : CanvasEntityRenderer<WinSettlementPresentationEntity>(context) {
     private val textRenderer = context.font
 
     /** 宣告式版面的量測與配置。文字寬度用本 renderer 的字型量測。 */
@@ -134,12 +130,12 @@ class WinSettlementPresentationEntityRenderer(
     override fun shouldRender(entity: WinSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
         super.shouldRender(entity, frustum, x, y, z)
 
-    override fun render(
+    override fun draw(
         entity: WinSettlementPresentationEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (!entity.displayConfirmed || !entity.isCompact && SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
@@ -147,7 +143,6 @@ class WinSettlementPresentationEntityRenderer(
         if (!configStore.current.presentationVisibility.winSettlementEnabled && (entity.isCompact || !SettlementPanelPlacement.followsScreen(entity.managedTableId))) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
         if (elapsed < 0.0 || elapsed > entity.endGameTime - entity.startGameTime) return
         val rankingStart = entity.rankingStartTick().toDouble()
@@ -171,7 +166,7 @@ class WinSettlementPresentationEntityRenderer(
             // 只列分數變化的小面板出現時還在打牌，留在牌桌上方，不擋住畫面。
             bounds = if (entity.isCompact) null else rankingBounds ?: DETAIL_BOUNDS.copy(bottom = DETAIL_BOUNDS.bottom + hintHeight),
         )
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             screenShare = placement.screenShare
@@ -179,8 +174,8 @@ class WinSettlementPresentationEntityRenderer(
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             when {
-                entity.isCompact -> renderCompactPanel(entity, elapsed, panelMatrices, panelConsumers)
-                elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
+                entity.isCompact -> renderCompactPanel(entity, elapsed, panelMatrices, panelCanvas)
+                elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelCanvas, appearance)
                 ranking != null -> {
                     val aim = SettlementPanelGaze.aim(
                         camera = entityRenderDispatcher.camera,
@@ -189,7 +184,7 @@ class WinSettlementPresentationEntityRenderer(
                         raise = raise,
                     )
                     panelMatrices.translate(0f, -raise, 0f)
-                    renderRankingPhase(entity, ranking, elapsed - rankingStart, aim, panelMatrices, panelConsumers)
+                    renderRankingPhase(entity, ranking, elapsed - rankingStart, aim, panelMatrices, panelCanvas)
                 }
             }
             panelMatrices.popPose()
@@ -202,14 +197,14 @@ class WinSettlementPresentationEntityRenderer(
      * @param entity 提供贏家、模板及揭曉時間的結算 entity。
      * @param elapsed 此次結算演出已經過的 tick。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板與文字頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 本次結算使用的公開牌組外觀。
      */
     private fun renderWinnerPhase(
         entity: WinSettlementPresentationEntity,
         elapsed: Double,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
         var index = 0
@@ -223,7 +218,7 @@ class WinSettlementPresentationEntityRenderer(
             ?: templateRegistry.findTemplate(BuiltInWinSettlementTemplateKeys.GENERIC)
         if (template != null) {
             val prompt = continueClicks.update(entity, elapsed, onPlayer = false)
-            renderDeclarativeTemplate(entity, winner, template.root, local, alpha, prompt, matrices, consumers, appearance)
+            renderDeclarativeTemplate(entity, winner, template.root, local, alpha, prompt, matrices, canvas, appearance)
         }
     }
 
@@ -237,7 +232,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param alpha 面板透明度。
      * @param prompt 面板右下角的換頁提示。沒有時為 null。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板、文字與牌面頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 本次結算使用的公開牌組外觀。
      */
     private fun renderDeclarativeTemplate(
@@ -248,7 +243,7 @@ class WinSettlementPresentationEntityRenderer(
         alpha: Float,
         prompt: SettlementContinuePrompt?,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
         val snapshot = winner.toFieldSnapshot(entity, appearance)
@@ -257,7 +252,7 @@ class WinSettlementPresentationEntityRenderer(
         matrices.pushPose()
         matrices.scale(scale, scale, 1f)
         panelContainer = outermostContainer(root)
-        renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, consumers, appearance = appearance)
+        renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, canvas, appearance = appearance)
         SettlementInspectHint.render(
             font = textRenderer,
             text = SettlementInspectHint.text(selectable = false, inspectable = false, prompt = prompt),
@@ -265,7 +260,7 @@ class WinSettlementPresentationEntityRenderer(
             panelBottom = size.height / 2f + detailHintHeight,
             alpha = alpha,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         matrices.popPose()
     }
@@ -278,34 +273,35 @@ class WinSettlementPresentationEntityRenderer(
      * @param y 節點上界。
      * @param alpha 面板透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供箭頭頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderArrow(arrow: PresentationLayout.Arrow, x: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderArrow(arrow: PresentationLayout.Arrow, x: Float, y: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         val a = ((arrow.argb ushr 24) / 255f * alpha * 255f).roundToInt().coerceIn(0, 255)
         if (a <= 0) return
         val r = (arrow.argb shr 16) and 0xFF
         val g = (arrow.argb shr 8) and 0xFF
         val b = arrow.argb and 0xFF
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val centerY = y + arrow.height / 2f
-        val headLength = minOf(arrow.width, arrow.height * ARROW_HEAD_LENGTH_RATIO)
-        val shaftHalf = arrow.height * ARROW_SHAFT_THICKNESS_RATIO / 2f
-        // 以指向左邊畫，指向右邊時左右鏡射。
-        val pointsRight = arrow.direction == PresentationArrowDirection.RIGHT
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            val centerY = y + arrow.height / 2f
+            val headLength = minOf(arrow.width, arrow.height * ARROW_HEAD_LENGTH_RATIO)
+            val shaftHalf = arrow.height * ARROW_SHAFT_THICKNESS_RATIO / 2f
+            // 以指向左邊畫，指向右邊時左右鏡射。
+            val pointsRight = arrow.direction == PresentationArrowDirection.RIGHT
 
-        fun px(offset: Float): Float = if (pointsRight) x + arrow.width - offset else x + offset
-        val tip = px(0f)
-        val headBase = px(headLength)
-        val tail = px(arrow.width)
-        buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, headBase, y, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, headBase, y + arrow.height, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, headBase, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, tail, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, tail, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
-        buffer.addVertex(matrix, headBase, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            fun px(offset: Float): Float = if (pointsRight) x + arrow.width - offset else x + offset
+            val tip = px(0f)
+            val headBase = px(headLength)
+            val tail = px(arrow.width)
+            buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, headBase, y, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, headBase, y + arrow.height, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, headBase, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, tail, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, tail, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+            buffer.addVertex(matrix, headBase, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        }
     }
 
     /**
@@ -378,7 +374,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param local 此位贏家演出已經過的 tick。
      * @param alpha 節點透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供繪製頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 本次結算使用的公開牌組外觀。
      * @param allocatedWidth 父容器分配的寬度。未提供時使用節點自然寬度。
      */
@@ -390,7 +386,7 @@ class WinSettlementPresentationEntityRenderer(
         local: Double,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
         allocatedWidth: Float? = null,
     ) {
@@ -400,7 +396,7 @@ class WinSettlementPresentationEntityRenderer(
             is PresentationLayout.Text -> (layoutSolver.resolve(layout, snapshot) as? PresentationValue.TextValue)?.let {
                 val text = Component.translatable(it.translationKey, *it.arguments.toTypedArray())
                 if (allocatedWidth == null) {
-                    draw(text, x, y, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, consumers)
+                    draw(text, x, y, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, canvas)
                 } else {
                     val align = when (layout.alignment) {
                         PresentationAlignment.START -> Align.LEFT
@@ -421,7 +417,7 @@ class WinSettlementPresentationEntityRenderer(
                         color = color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)),
                         scale = minOf(layout.scale, allocatedWidth.coerceAtLeast(1f) / naturalWidth),
                         matrices = matrices,
-                        consumers = consumers,
+                        canvas = canvas,
                     )
                 }
             }
@@ -429,19 +425,19 @@ class WinSettlementPresentationEntityRenderer(
                 var cursor = x
                 val faceSize = PresentationLayoutSolver.FACE_SIZE * layout.scale
                 if (layout.showFace) {
-                    renderPlayerFace(identity.playerId, identity.isAi, cursor, y, alpha, matrices, consumers, faceSize)
+                    renderPlayerFace(identity.playerId, identity.isAi, cursor, y, alpha, matrices, canvas, faceSize)
                     cursor += faceSize + if (layout.showName) layout.spacing * layout.scale else 0f
                 }
                 if (layout.showName) {
                     val nameY = if (layout.showFace) WorldPanelRenderer.textTopCenteredOn(y + faceSize / 2f, layout.scale) else y
-                    draw(Component.literal(identity.displayName), cursor, nameY, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, consumers)
+                    draw(Component.literal(identity.displayName), cursor, nameY, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, canvas)
                 }
             }
             is PresentationLayout.Tile -> (layoutSolver.resolve(layout, snapshot) as? PresentationValue.TileValue)?.let {
-                renderTile(it.assetKey, x + layout.width / 2f, y + layout.height / 2f, layout.width, layout.height, alpha, matrices, consumers, appearance)
+                renderTile(it.assetKey, x + layout.width / 2f, y + layout.height / 2f, layout.width, layout.height, alpha, matrices, canvas, appearance)
             }
             is PresentationLayout.TileList -> (layoutSolver.resolve(layout, snapshot) as? PresentationValue.TileListValue)?.assetKeys.orEmpty().forEachIndexed { index, asset ->
-                renderTile(asset, x + layout.tileWidth / 2f + index * (layout.tileWidth + layout.spacing), y + layout.tileHeight / 2f, layout.tileWidth, layout.tileHeight, alpha, matrices, consumers, appearance)
+                renderTile(asset, x + layout.tileWidth / 2f + index * (layout.tileWidth + layout.spacing), y + layout.tileHeight / 2f, layout.tileWidth, layout.tileHeight, alpha, matrices, canvas, appearance)
             }
             is PresentationLayout.TileGroups -> {
                 var tileX = x + layout.tileWidth / 2f
@@ -449,7 +445,7 @@ class WinSettlementPresentationEntityRenderer(
                 groups.forEachIndexed { groupIndex, group ->
                     group.forEach { tile ->
                         when (tile) {
-                            is PresentationTile.Face -> renderTile(tile.assetKey, tileX, y + layout.tileHeight / 2f, layout.tileWidth, layout.tileHeight, alpha, matrices, consumers, appearance)
+                            is PresentationTile.Face -> renderTile(tile.assetKey, tileX, y + layout.tileHeight / 2f, layout.tileWidth, layout.tileHeight, alpha, matrices, canvas, appearance)
                             is PresentationTile.Back -> renderTile(
                                 asset = TILE_BACK_PREVIEW_ASSET_KEY,
                                 cx = tileX,
@@ -458,7 +454,7 @@ class WinSettlementPresentationEntityRenderer(
                                 height = layout.tileHeight,
                                 alpha = alpha,
                                 matrices = matrices,
-                                consumers = consumers,
+                                canvas = canvas,
                                 appearance = tileAssets.findAppearance(tile.appearanceId) ?: appearance,
                             )
                         }
@@ -495,23 +491,23 @@ class WinSettlementPresentationEntityRenderer(
                     EntryEmphasis.HIGHLIGHTED -> 0xFFD45A to 0xFF8C42
                     EntryEmphasis.CONDITIONAL -> (StandardWinSettlementLayout.CONDITIONAL_ARGB and 0xFFFFFF) to (CONDITIONAL_TRAILING_ARGB and 0xFFFFFF)
                 }
-                draw(title, rowX, titleY, Align.LEFT, color(titleRgb, alpha * reveal), titleScale, matrices, consumers)
-                if (trailing != null) draw(trailing, x + (column + 1) * columnWidth - 5f, trailingY, Align.RIGHT, color(trailingRgb, alpha * reveal), entryScale, matrices, consumers)
+                draw(title, rowX, titleY, Align.LEFT, color(titleRgb, alpha * reveal), titleScale, matrices, canvas)
+                if (trailing != null) draw(trailing, x + (column + 1) * columnWidth - 5f, trailingY, Align.RIGHT, color(trailingRgb, alpha * reveal), entryScale, matrices, canvas)
                 matrices.popPose()
             }
             is PresentationLayout.Row -> {
-                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, canvas)
                 val contentWidth = size.width - layout.style.padding * 2f
                 val slots = layoutSolver.allocateMainAxis(layout.children, contentWidth, layout.spacing, snapshot)
                 val positions = arrange(slots.map { it.second }, contentWidth, layout.spacing, layout.arrangement, layout.children.map { layoutSolver.occupies(it, snapshot) })
                 layout.children.forEachIndexed { index, child ->
                     val childHeight = layoutSolver.measure(child.unweighted(), snapshot).height
                     val childY = y + layout.style.padding + crossAxisOffset(size.height - layout.style.padding * 2f, childHeight, layout.alignment)
-                    renderLayout(child.unweighted(), snapshot, x + layout.style.padding + positions[index], childY, local, alpha, matrices, consumers, appearance, slots[index].second)
+                    renderLayout(child.unweighted(), snapshot, x + layout.style.padding + positions[index], childY, local, alpha, matrices, canvas, appearance, slots[index].second)
                 }
             }
             is PresentationLayout.Column -> {
-                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, canvas)
                 val contentHeight = size.height - layout.style.padding * 2f
                 val heights = layoutSolver.allocateVerticalMainAxis(layout.children, contentHeight, layout.spacing, snapshot)
                 val positions = arrange(heights, contentHeight, layout.spacing, layout.arrangement, layout.children.map { layoutSolver.occupies(it, snapshot) })
@@ -519,36 +515,36 @@ class WinSettlementPresentationEntityRenderer(
                     val childLayout = child.unweighted()
                     val childWidth = layoutSolver.measure(childLayout, snapshot).width
                     val childX = x + layout.style.padding + crossAxisOffset(size.width - layout.style.padding * 2f, childWidth, layout.alignment)
-                    renderLayout(childLayout, snapshot, childX, y + layout.style.padding + positions[index], local, alpha, matrices, consumers, appearance)
+                    renderLayout(childLayout, snapshot, childX, y + layout.style.padding + positions[index], local, alpha, matrices, canvas, appearance)
                 }
             }
-            is PresentationLayout.Weighted -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
+            is PresentationLayout.Weighted -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, canvas, appearance)
             is PresentationLayout.Grid -> {
-                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, canvas)
                 val childSizes = layout.children.map { layoutSolver.measure(it, snapshot) }
                 val cellWidth = childSizes.maxOfOrNull(PresentationNodeSize::width) ?: 0f
                 val cellHeight = childSizes.maxOfOrNull(PresentationNodeSize::height) ?: 0f
                 layout.children.forEachIndexed { index, child ->
-                    renderLayout(child, snapshot, x + layout.style.padding + (index % layout.columns) * (cellWidth + layout.horizontalSpacing), y + layout.style.padding + (index / layout.columns) * (cellHeight + layout.verticalSpacing), local, alpha, matrices, consumers, appearance)
+                    renderLayout(child, snapshot, x + layout.style.padding + (index % layout.columns) * (cellWidth + layout.horizontalSpacing), y + layout.style.padding + (index / layout.columns) * (cellHeight + layout.verticalSpacing), local, alpha, matrices, canvas, appearance)
                 }
             }
             is PresentationLayout.Spacer -> Unit
-            is PresentationLayout.Arrow -> renderArrow(layout, x, y, alpha, matrices, consumers)
-            is PresentationLayout.SizeConstraint -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
+            is PresentationLayout.Arrow -> renderArrow(layout, x, y, alpha, matrices, canvas)
+            is PresentationLayout.SizeConstraint -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, canvas, appearance)
             is PresentationLayout.Box -> {
-                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, canvas)
                 layout.children.forEach { positioned ->
                     val childSize = layoutSolver.measure(positioned.child, snapshot)
                     val childX = x + layout.style.padding + positioned.x - anchorOffset(childSize.width, positioned.horizontalAnchor)
                     val childY = y + layout.style.padding + positioned.y - anchorOffset(childSize.height, positioned.verticalAnchor)
-                    renderLayout(positioned.child, snapshot, childX, childY, local, alpha, matrices, consumers, appearance)
+                    renderLayout(positioned.child, snapshot, childX, childY, local, alpha, matrices, canvas, appearance)
                 }
             }
-            is PresentationLayout.Positioned -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
+            is PresentationLayout.Positioned -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, canvas, appearance)
             is PresentationLayout.IfPresent -> if (templateRegistry.findFieldProvider(layout.fieldId)?.provide(snapshot) != null) {
-                renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance, allocatedWidth)
+                renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, canvas, appearance, allocatedWidth)
             }
-            is PresentationLayout.Animated -> renderAnimatedLayout(layout, snapshot, x, y, local, alpha, matrices, consumers, appearance, allocatedWidth)
+            is PresentationLayout.Animated -> renderAnimatedLayout(layout, snapshot, x, y, local, alpha, matrices, canvas, appearance, allocatedWidth)
         }
     }
 
@@ -562,7 +558,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param local 此位贏家演出已經過的 tick。
      * @param alpha 節點透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供繪製頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 本次結算使用的公開牌組外觀。
      * @param allocatedWidth 父容器分配的寬度。未提供時使用子節點自然寬度。
      */
@@ -574,7 +570,7 @@ class WinSettlementPresentationEntityRenderer(
         local: Double,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
         allocatedWidth: Float?,
     ) {
@@ -600,8 +596,8 @@ class WinSettlementPresentationEntityRenderer(
                     scaleY *= scale
                 }
                 is PresentationAnimationEffect.HorizontalReveal -> scaleX *= lerp(effect.fromScale, 1f, progress)
-                is PresentationAnimationEffect.BackgroundPulse -> renderAnimatedOverlay(effect.argb, x, y, size, alpha * pulse(progress), matrices, consumers)
-                is PresentationAnimationEffect.HighlightSweep -> renderHighlightSweep(effect, x, y, size, progress, alpha, matrices, consumers)
+                is PresentationAnimationEffect.BackgroundPulse -> renderAnimatedOverlay(effect.argb, x, y, size, alpha * pulse(progress), matrices, canvas)
+                is PresentationAnimationEffect.HighlightSweep -> renderHighlightSweep(effect, x, y, size, progress, alpha, matrices, canvas)
             }
         }
         if (animatedAlpha <= MIN_VISIBLE_ALPHA) return
@@ -611,7 +607,7 @@ class WinSettlementPresentationEntityRenderer(
         matrices.translate(originX + translateX, originY + translateY, 0f)
         matrices.scale(scaleX, scaleY, 1f)
         matrices.translate(-originX, -originY, 0f)
-        renderLayout(layout.child, snapshot, x, y, local, animatedAlpha, matrices, consumers, appearance, allocatedWidth)
+        renderLayout(layout.child, snapshot, x, y, local, animatedAlpha, matrices, canvas, appearance, allocatedWidth)
         matrices.popPose()
     }
 
@@ -657,10 +653,10 @@ class WinSettlementPresentationEntityRenderer(
      * @param size 色板寬高。
      * @param alpha 顯示透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供背景頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderAnimatedOverlay(argb: Int, x: Float, y: Float, size: PresentationNodeSize, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        renderContainer(isPanel = false, PresentationContainerStyle(backgroundArgb = argb), x, y, size, alpha, matrices, consumers)
+    private fun renderAnimatedOverlay(argb: Int, x: Float, y: Float, size: PresentationNodeSize, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        renderContainer(isPanel = false, PresentationContainerStyle(backgroundArgb = argb), x, y, size, alpha, matrices, canvas)
     }
 
     /**
@@ -673,7 +669,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param progress 掃光動畫進度。
      * @param alpha 節點透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供掃光頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderHighlightSweep(
         effect: PresentationAnimationEffect.HighlightSweep,
@@ -683,10 +679,10 @@ class WinSettlementPresentationEntityRenderer(
         progress: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val left = x - effect.width + (size.width + effect.width * 2f) * progress
-        renderAnimatedOverlay(effect.argb, left, y, PresentationNodeSize(effect.width, size.height), alpha * pulse(progress), matrices, consumers)
+        renderAnimatedOverlay(effect.argb, left, y, PresentationNodeSize(effect.width, size.height), alpha * pulse(progress), matrices, canvas)
     }
 
     /**
@@ -715,7 +711,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param y 頭像上側 Y 座標。
      * @param alpha 頭像透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderRankingPortrait(
         player: WinSettlementRankingSnapshot,
@@ -723,8 +719,8 @@ class WinSettlementPresentationEntityRenderer(
         y: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
-    ) = renderPlayerFace(player.playerId, player.isAi, x, y, alpha, matrices, consumers)
+        canvas: WorldCanvas,
+    ) = renderPlayerFace(player.playerId, player.isAi, x, y, alpha, matrices, canvas)
 
     /**
      * 透過共用 renderer 繪製指定玩家的頭像。
@@ -735,7 +731,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param y 頭像上側 Y 座標。
      * @param alpha 頭像透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      * @param size 頭像邊長。
      */
     private fun renderPlayerFace(
@@ -745,7 +741,7 @@ class WinSettlementPresentationEntityRenderer(
         y: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         size: Float = PresentationLayoutSolver.FACE_SIZE,
     ) = portraitRenderer.render(
         playerId = parseCanonicalUuid(playerId),
@@ -756,7 +752,7 @@ class WinSettlementPresentationEntityRenderer(
         alpha = alpha,
         z = 0f,
         matrices = matrices,
-        consumers = consumers,
+        canvas = canvas,
     )
 
     /**
@@ -769,7 +765,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param contentSize 容器內容的寬高。
      * @param alpha 動畫透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供背景及邊框頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderContainer(
         isPanel: Boolean,
@@ -779,7 +775,7 @@ class WinSettlementPresentationEntityRenderer(
         contentSize: PresentationNodeSize,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val size = if (isPanel) contentSize.copy(height = contentSize.height + detailHintHeight) else contentSize
         val backgroundAlpha = style.backgroundArgb ushr 24
@@ -796,28 +792,28 @@ class WinSettlementPresentationEntityRenderer(
                     screenShare = screenShare,
                     z = 0.5f,
                     matrices = matrices,
-                    consumers = consumers,
+                    canvas = canvas,
                     // 模板有自己的邊框時不再加上另一圈。
                     outlined = style.borderWidth <= 0f,
                 )
             } else {
                 val color = WorldPanelRenderer.withAlpha(style.backgroundArgb, backgroundAlpha / 255f * alpha)
-                WorldPanelRenderer.drawBackground(x, y, x + size.width, y + size.height, color, 0.5f, matrices, consumers)
+                WorldPanelRenderer.drawBackground(x, y, x + size.width, y + size.height, color, 0.5f, matrices, canvas)
             }
         }
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        fun quad(left: Float, top: Float, right: Float, bottom: Float, argb: Int) {
-            val a = (((argb ushr 24) and 0xFF) * alpha).roundToInt()
-            val r = (argb ushr 16) and 0xFF
-            val g = (argb ushr 8) and 0xFF
-            val b = argb and 0xFF
-            buffer.addVertex(matrix, left, top, 0.5f).setColor(r, g, b, a).finishVertex()
-            buffer.addVertex(matrix, right, top, 0.5f).setColor(r, g, b, a).finishVertex()
-            buffer.addVertex(matrix, right, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
-            buffer.addVertex(matrix, left, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
-        }
-        if (style.borderWidth > 0f && (style.borderArgb ushr 24) != 0) {
+        if (style.borderWidth <= 0f || (style.borderArgb ushr 24) == 0) return
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            fun quad(left: Float, top: Float, right: Float, bottom: Float, argb: Int) {
+                val a = (((argb ushr 24) and 0xFF) * alpha).roundToInt()
+                val r = (argb ushr 16) and 0xFF
+                val g = (argb ushr 8) and 0xFF
+                val b = argb and 0xFF
+                buffer.addVertex(matrix, left, top, 0.5f).setColor(r, g, b, a).finishVertex()
+                buffer.addVertex(matrix, right, top, 0.5f).setColor(r, g, b, a).finishVertex()
+                buffer.addVertex(matrix, right, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
+                buffer.addVertex(matrix, left, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
+            }
             val w = style.borderWidth
             quad(x, y, x + size.width, y + w, style.borderArgb)
             quad(x, y + size.height - w, x + size.width, y + size.height, style.borderArgb)
@@ -834,7 +830,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param local 排名階段開始後已經過的 tick。
      * @param aim 玩家看著與點擊面板上的哪裡，見 [SettlementPanelGaze.aim]。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板、頭像與文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderRankingPhase(
         entity: WinSettlementPresentationEntity,
@@ -842,7 +838,7 @@ class WinSettlementPresentationEntityRenderer(
         local: Double,
         aim: SettlementPanelAim,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val rankingTicks = entity.rankingTicks().toDouble()
         val alpha = WorldPanelRenderer.phaseAlpha(local, 0.0, 12.0, rankingTicks, rankingTicks + WinSettlementPresentationEntity.FADE_OUT_TICKS)
@@ -859,10 +855,10 @@ class WinSettlementPresentationEntityRenderer(
             aim = aim,
             continuePrompt = { onPlayer -> continueClicks.update(entity, local + entity.rankingStartTick(), onPlayer) },
         )
-        renderPanel(panel.halfWidth, RANKING_PANEL_TOP, panel.bottom, alpha, matrices, consumers)
-        draw(Component.translatable(WinSettlementTextKeys.SCORE_RANKING), 0f, -42f, Align.CENTER, color(0xFFD45A, alpha), 1.25f, matrices, consumers)
-        rankingPage.render(frame, alpha, matrices, consumers)
-        rankingPage.renderHint(frame, alpha, matrices, consumers)
+        renderPanel(panel.halfWidth, RANKING_PANEL_TOP, panel.bottom, alpha, matrices, canvas)
+        draw(Component.translatable(WinSettlementTextKeys.SCORE_RANKING), 0f, -42f, Align.CENTER, color(0xFFD45A, alpha), 1.25f, matrices, canvas)
+        rankingPage.render(frame, alpha, matrices, canvas)
+        rankingPage.renderHint(frame, alpha, matrices, canvas)
     }
 
     /**
@@ -886,9 +882,9 @@ class WinSettlementPresentationEntityRenderer(
      * @param entity 提供排名快照及時間軸的結算 entity。
      * @param elapsed 面板出現後已經過的 tick。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板、頭像與文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderCompactPanel(entity: WinSettlementPresentationEntity, elapsed: Double, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderCompactPanel(entity: WinSettlementPresentationEntity, elapsed: Double, matrices: PoseStack, canvas: WorldCanvas) {
         // 下一面板提早出現時結束時間會縮短，淡出跟著提早。
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         val alpha = WorldPanelRenderer.phaseAlpha(
@@ -913,14 +909,14 @@ class WinSettlementPresentationEntityRenderer(
         val nameLeftX = faceLeftX + faceSize + COMPACT_COLUMN_GAP
         val deltaRightX = contentWidth / 2f
         val top = -players.size * COMPACT_ROW_HEIGHT / 2f
-        renderPanel(halfWidth, top - COMPACT_PADDING / 2f, top + players.size * COMPACT_ROW_HEIGHT + COMPACT_PADDING / 2f, alpha, matrices, consumers)
+        renderPanel(halfWidth, top - COMPACT_PADDING / 2f, top + players.size * COMPACT_ROW_HEIGHT + COMPACT_PADDING / 2f, alpha, matrices, canvas)
         players.forEachIndexed { index, player ->
             val textTop = top + index * COMPACT_ROW_HEIGHT + (COMPACT_ROW_HEIGHT - WorldPanelRenderer.VISIBLE_TEXT_HEIGHT) / 2f
-            renderRankingPortrait(player, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(textTop, faceSize), alpha, matrices, consumers)
-            draw(Component.literal(names.getValue(player.playerId)), nameLeftX, textTop, Align.LEFT, color(0xFFFFFF, alpha), 1f, matrices, consumers)
+            renderRankingPortrait(player, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(textTop, faceSize), alpha, matrices, canvas)
+            draw(Component.literal(names.getValue(player.playerId)), nameLeftX, textTop, Align.LEFT, color(0xFFFFFF, alpha), 1f, matrices, canvas)
             matrices.pushPose()
             matrices.translate(0f, textTop, 0f)
-            SettlementPaymentBreakdown.drawTotalDelta(textRenderer, player.currentScore.toLong() - player.previousScore, deltaRightX, alpha, matrices, consumers)
+            SettlementPaymentBreakdown.drawTotalDelta(textRenderer, player.currentScore.toLong() - player.previousScore, deltaRightX, alpha, matrices, canvas)
             matrices.popPose()
         }
     }
@@ -949,9 +945,9 @@ class WinSettlementPresentationEntityRenderer(
      * @param bottom 面板下緣 Y 座標。
      * @param alpha 面板透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderPanel(halfWidth: Float, top: Float, bottom: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderPanel(halfWidth: Float, top: Float, bottom: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         SettlementPanelBackground.draw(
             left = -halfWidth,
             top = top,
@@ -962,7 +958,7 @@ class WinSettlementPresentationEntityRenderer(
             screenShare = screenShare,
             z = 0.5f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
     }
 
@@ -976,7 +972,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param height 牌面高度。
      * @param alpha 牌面透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供牌面頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTile(
@@ -987,10 +983,10 @@ class WinSettlementPresentationEntityRenderer(
         height: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
-        tileFaceRenderer.renderWorldPanel(asset, cx, cy, width, height, alpha, 0f, matrices, consumers, appearance)
+        tileFaceRenderer.renderWorldPanel(asset, cx, cy, width, height, alpha, 0f, matrices, canvas, appearance)
     }
 
     /**
@@ -1003,9 +999,9 @@ class WinSettlementPresentationEntityRenderer(
      * @param color 文字 ARGB 顏色。
      * @param scale 文字縮放倍率。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun draw(text: Component, x: Float, y: Float, align: Align, color: Int, scale: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun draw(text: Component, x: Float, y: Float, align: Align, color: Int, scale: Float, matrices: PoseStack, canvas: WorldCanvas) {
         matrices.pushPose()
         matrices.translate(x, y, 0f)
         matrices.scale(scale, scale, 1f)
@@ -1015,7 +1011,7 @@ class WinSettlementPresentationEntityRenderer(
             Align.CENTER -> -width / 2f
             Align.RIGHT -> -width
         }
-        textRenderer.drawInBatch(text, localX, 0f, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+        canvas.text(text, localX, 0f, color, matrices)
         matrices.popPose()
     }
 
@@ -1027,9 +1023,6 @@ class WinSettlementPresentationEntityRenderer(
      * @return 合成後的 ARGB 顏色。
      */
     private fun color(rgb: Int, alpha: Float) = WorldPanelRenderer.withAlpha(rgb, alpha)
-
-    /** 繪製不使用單一材質。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: WinSettlementPresentationEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     /** 文字相對水平錨點的對齊方式。 */
     private enum class Align {

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnaps
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -12,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invita
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.filterInvitablePlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstacle
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -42,7 +42,7 @@ internal class RoomInviteScreen(
     private val readRoom: () -> RoomSnapshot?,
     private val onlinePlayers: () -> List<InvitablePlayer>,
     private val selfId: Uuid?,
-    private val face: (GuiGraphics, Uuid, Int, Int, Int) -> Unit,
+    private val face: (GuiCanvas, Uuid, Int, Int, Int) -> Unit,
     private val obstacles: () -> Map<Uuid, RoomInvitationObstacle>?,
     private val replies: (Uuid) -> Int,
     private val request: (Uuid?) -> Unit,
@@ -108,7 +108,7 @@ internal class RoomInviteScreen(
         if (answered || obstacles() != shownObstacles || filterInvitablePlayers(onlinePlayers(), selfId, query) != items) refreshRows()
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val textWidth = listWidth - TEXT_LEFT - ROW_BUTTON_WIDTH - ROW_BUTTON_INSET * 2
         renderRows(context, mouseX, mouseY, delta) { player, y ->
             context.fillBackground(
@@ -129,11 +129,11 @@ internal class RoomInviteScreen(
             context.drawString(font, fitClientText(font, Component.literal(player.name), textWidth), left + TEXT_LEFT, nameTop, if (obstacle == null) NAME_COLOR else DETAIL_COLOR)
             obstacle?.let {
                 context.drawString(
-                    font,
-                    fitClientText(font, Component.translatable(it.translationKey), textWidth),
-                    left + TEXT_LEFT,
-                    RoomExcludedParticipantRowLayout.uuidTop(y),
-                    DETAIL_COLOR,
+                    font = font,
+                    text = fitClientText(font, Component.translatable(it.translationKey), textWidth),
+                    x = left + TEXT_LEFT,
+                    y = RoomExcludedParticipantRowLayout.uuidTop(y),
+                    color = DETAIL_COLOR,
                 )
             }
         }

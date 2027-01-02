@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownListLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -16,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import kotlin.math.floor
@@ -71,7 +72,7 @@ internal class ThemePreviewRenderer(
      * @param yawOffset 玩家拖動場景轉動的水平角度。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         layout: ThemeScreenLayout,
         pages: List<ThemePreviewPage>,
         pageIndex: Int,
@@ -95,11 +96,10 @@ internal class ThemePreviewRenderer(
             // 底圖與文字分別累積在不同的緩衝，換回原本的底圖前先全部送出。
             context.flush()
         }
-        context.pose().pushPose()
-        context.pose().translate(0f, 0f, CAPTION_Z)
-        renderCaption(context, layout, pages, pageIndex, note)
-        context.renderOutline(layout.previewLeft, top - 1, layout.previewWidth, layout.previewHeight + 1, FRAME_COLOR)
-        context.pose().popPose()
+        context.layer(CAPTION_Z) {
+            renderCaption(context, layout, pages, pageIndex, note)
+            context.renderOutline(layout.previewLeft, top - 1, layout.previewWidth, layout.previewHeight + 1, FRAME_COLOR)
+        }
         context.disableScissor()
     }
 
@@ -115,7 +115,7 @@ internal class ThemePreviewRenderer(
      * @param page 頁面。
      * @param yawOffset 玩家拖動場景轉動的水平角度。
      */
-    private fun renderPage(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage, yawOffset: Float) {
+    private fun renderPage(context: GuiCanvas, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage, yawOffset: Float) {
         val sample = (page as? ThemePreviewPage.Interface)?.sample
         if (sample == InterfacePreviewSample.HUD) {
             context.flush()
@@ -173,7 +173,7 @@ internal class ThemePreviewRenderer(
      * @param height 可用高度，從預覽框頂端開始。
      * @param page 頁面。
      */
-    private fun renderItems(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage.Items) {
+    private fun renderItems(context: GuiCanvas, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage.Items) {
         fit(context, layout, height, ThemePreviewItemGrid.WIDTH, ThemePreviewItemGrid.height(page.stacks.size), enlarge = true) {
             page.stacks.forEachIndexed { index, stack ->
                 val column = index % ThemePreviewItemGrid.COLUMNS
@@ -194,7 +194,7 @@ internal class ThemePreviewRenderer(
      * @param height 可用高度，從預覽框頂端開始。
      * @param text 說明。
      */
-    private fun renderPlaceholder(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, text: Component) {
+    private fun renderPlaceholder(context: GuiCanvas, layout: ThemeScreenLayout, height: Int, text: Component) {
         val font = Minecraft.getInstance().font
         val lines = font.split(text, (layout.previewWidth - (ThemeScreenLayout.PAGE_ARROW_WIDTH + MARGIN) * 2).coerceAtLeast(1))
         val top = layout.previewTop + (height - lines.size * ThemeScreenLayout.LINE_HEIGHT) / 2
@@ -215,7 +215,7 @@ internal class ThemePreviewRenderer(
      * @param draw 以 (0, 0) 為左上角繪製內容。
      */
     private fun fit(
-        context: GuiGraphics,
+        context: GuiCanvas,
         layout: ThemeScreenLayout,
         height: Int,
         contentWidth: Int,
@@ -227,16 +227,16 @@ internal class ThemePreviewRenderer(
         if (scale <= 0f) return
         val left = layout.previewLeft + (layout.previewWidth - contentWidth * scale) / 2
         val top = layout.previewTop + (height - contentHeight * scale) / 2
-        context.pose().pushPose()
+        context.pushPose()
         if (scale >= 1f) {
             // 沒有縮小時對齊整數座標，文字與圖示才不會模糊。
-            context.pose().translate(left.toInt().toFloat(), top.toInt().toFloat(), 0f)
+            context.translate(left.toInt().toFloat(), top.toInt().toFloat())
         } else {
-            context.pose().translate(left, top, 0f)
+            context.translate(left, top)
         }
-        context.pose().scale(scale, scale, 1f)
+        context.scale(scale, scale)
         draw()
-        context.pose().popPose()
+        context.popPose()
     }
 
     /**
@@ -261,7 +261,7 @@ internal class ThemePreviewRenderer(
      *
      * @param context 畫面繪製環境。
      */
-    private fun renderMenus(context: GuiGraphics) {
+    private fun renderMenus(context: GuiCanvas) {
         val strip = TabStripLayout(left = 0, width = MENU_WIDTH, top = 0, tabCount = TAB_KEYS.size)
         TAB_KEYS.forEachIndexed { index, key ->
             val selected = index == 0
@@ -297,7 +297,7 @@ internal class ThemePreviewRenderer(
      * @param key 卡片文字的翻譯鍵。
      * @param hovered 是否畫成游標停留的樣子。
      */
-    private fun renderCard(context: GuiGraphics, top: Int, key: String, hovered: Boolean) {
+    private fun renderCard(context: GuiCanvas, top: Int, key: String, hovered: Boolean) {
         context.fillBackground(
             background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
             left = 0,
@@ -324,7 +324,7 @@ internal class ThemePreviewRenderer(
      *
      * @param context 畫面繪製環境。
      */
-    private fun renderSelector(context: GuiGraphics) {
+    private fun renderSelector(context: GuiCanvas) {
         val selector = button(SELECTOR_KEYS.first(), left = MENU_WIDTH - COLUMN_WIDTH, top = CONTENT_TOP, width = COLUMN_WIDTH)
         selector.selectorExpanded = { true }
         selector.render(context, NO_POINTER, NO_POINTER, 0f)
@@ -359,7 +359,7 @@ internal class ThemePreviewRenderer(
      * @param layout 主題畫面的版面。
      * @param height 可用高度，從預覽框頂端開始。
      */
-    private fun renderHud(context: GuiGraphics, layout: ThemeScreenLayout, height: Int) {
+    private fun renderHud(context: GuiCanvas, layout: ThemeScreenLayout, height: Int) {
         /**
          * 量測一種 HUD 在目前畫面上的尺寸。
          *
@@ -415,7 +415,7 @@ internal class ThemePreviewRenderer(
      * @param pageIndex 目前的頁數，從 0 開始。
      * @param note 說明。沒有時為 null。
      */
-    private fun renderCaption(context: GuiGraphics, layout: ThemeScreenLayout, pages: List<ThemePreviewPage>, pageIndex: Int, note: Component?) {
+    private fun renderCaption(context: GuiCanvas, layout: ThemeScreenLayout, pages: List<ThemePreviewPage>, pageIndex: Int, note: Component?) {
         val font = Minecraft.getInstance().font
         val count = pages.size
         val lines = captionLines(pages, hasNote = note != null)
@@ -467,7 +467,7 @@ internal class ThemePreviewRenderer(
          * @param width 寬度。
          * @param height 高度。
          */
-        fun draw(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int)
+        fun draw(context: GuiCanvas, left: Int, top: Int, width: Int, height: Int)
     }
 
     private companion object {

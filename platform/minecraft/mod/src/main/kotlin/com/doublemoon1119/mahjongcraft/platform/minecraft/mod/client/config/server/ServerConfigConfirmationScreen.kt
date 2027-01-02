@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.ser
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -44,7 +44,7 @@ internal class ServerConfigConfirmationScreen(
         minecraft?.setScreen(previousScreen)
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         val lines = warnings.flatMap { font.split(it, width - MARGIN * 2) }
         val top = height / 2 + BUTTON_TOP - TEXT_GAP - lines.size * LINE_HEIGHT

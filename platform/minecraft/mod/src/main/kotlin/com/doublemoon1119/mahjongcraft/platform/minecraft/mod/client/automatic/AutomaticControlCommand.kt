@@ -14,6 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SU
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.onOffText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -23,10 +25,8 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
-import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.Uuid
 
@@ -55,7 +55,7 @@ class AutomaticControlCommand(
 
     override fun <S : Any> build(): LiteralArgumentBuilder<S> = literal<S>(CLIENT_COMMAND_ROOT).then(
         literal<S>(AUTOMATIC_CONTROL_SUBCOMMAND).then(
-            argument<S, ResourceLocation>(CONTROL_ID_ARGUMENT, ResourceLocationArgument.id())
+            argument<S, Identifier>(CONTROL_ID_ARGUMENT, IdentifierArgument.id())
                 .suggests(::suggestControlIds)
                 .then(modeLiteral(ON_LITERAL, AutomaticControlCommandMode.ON))
                 .then(modeLiteral(OFF_LITERAL, AutomaticControlCommandMode.OFF))
@@ -96,7 +96,7 @@ class AutomaticControlCommand(
     private fun execute(
         context: CommandContext<*>,
         mode: AutomaticControlCommandMode,
-    ): Int = execute(context.getArgument(CONTROL_ID_ARGUMENT, ResourceLocation::class.java).toString(), mode, quiet = false)
+    ): Int = execute(context.getArgument(CONTROL_ID_ARGUMENT, Identifier::class.java).toString(), mode, quiet = false)
 
     /**
      * 執行指定模式，並立即回饋本機結果或保存待回覆資料。

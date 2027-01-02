@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
-import net.minecraft.resources.ResourceLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 
 /**
  * 一頁預覽在所選主題下的狀態。
@@ -9,6 +9,6 @@ import net.minecraft.resources.ResourceLocation
  * @property isVisible 不必先套用就能看到。
  */
 internal data class ThemePreviewModelState(
-    val files: Set<ResourceLocation>,
+    val files: Set<Identifier>,
     val isVisible: Boolean,
 )

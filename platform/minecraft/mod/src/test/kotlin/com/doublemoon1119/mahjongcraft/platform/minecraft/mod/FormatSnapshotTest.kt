@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongPlayerIdentitySavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongTableLocationsSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.tagKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import kotlinx.serialization.KSerializer
@@ -18,7 +20,6 @@ import net.minecraft.nbt.Tag
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -155,7 +156,7 @@ class FormatSnapshotTest {
      * @return 每個欄位一行，依位置排序。
      */
     private fun shape(tag: Tag, path: String = ""): List<String> = when (tag) {
-        is CompoundTag -> tag.allKeys.sorted().flatMap { key -> shape(checkNotNull(tag.get(key)), "$path/$key") }
+        is CompoundTag -> tag.tagKeys.sorted().flatMap { key -> shape(checkNotNull(tag.get(key)), "$path/$key") }
         is ListTag -> listOf("$path: list") + tag.flatMapIndexed { index, element -> if (index == 0) shape(element, "$path[]") else emptyList() }
         else -> listOf("$path: ${tag.type.name}")
     }
@@ -227,15 +228,15 @@ class FormatSnapshotTest {
 
     /** 只記錄宣告的收送方式。這個測試不送封包。 */
     private object DeclaringTransport : PacketTransport {
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = error("This test sends no packets")
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = false
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = false
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
     }
 
     private companion object {

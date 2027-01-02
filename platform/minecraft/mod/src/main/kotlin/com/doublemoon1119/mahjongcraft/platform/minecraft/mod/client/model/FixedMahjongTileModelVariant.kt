@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.renderer.block.model.BlockModel
-import net.minecraft.resources.ResourceLocation
 
 /**
  * 固定牌模型的材質變體描述。
@@ -15,10 +15,10 @@ import net.minecraft.resources.ResourceLocation
  * @property coverTextureId 牌組共用牌體圖集的完整資源 ID。
  */
 class FixedMahjongTileModelVariant(
-    val modelId: ResourceLocation,
-    val templateModelId: ResourceLocation,
-    val frontTextureId: ResourceLocation,
-    val coverTextureId: ResourceLocation,
+    val modelId: Identifier,
+    val templateModelId: Identifier,
+    val frontTextureId: Identifier,
+    val coverTextureId: Identifier,
 ) {
     /**
      * 建立供模型載入流程解析的 JSON 未烘焙模型。
@@ -43,7 +43,7 @@ class FixedMahjongTileModelVariant(
      *
      * @return 不含 `textures/` 前綴與 `.png` 後綴的材質參照。
      */
-    private fun ResourceLocation.toModelTextureReference(): String {
+    private fun Identifier.toModelTextureReference(): String {
         val originalPath = getPath()
         val path = originalPath.removePrefix("textures/").removeSuffix(".png")
         return "${getNamespace()}:$path"

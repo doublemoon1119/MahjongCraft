@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import net.minecraft.nbt.CompoundTag
@@ -200,9 +202,9 @@ class MahjongRoundInfoEntity(
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        entityData.set(LINES, nbt.getString(NBT_KEY_LINES))
-        maximumFaceUpWallTiles = nbt.getInt(NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES)
+    override fun readSavedData(nbt: CompoundTag) {
+        entityData.set(LINES, nbt.readString(NBT_KEY_LINES))
+        maximumFaceUpWallTiles = nbt.readInt(NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES)
         managedTableId = ManagedTableNbt.read(nbt)
         managedMatchId = ManagedMatchNbt.read(nbt)
         hiddenUntilGameTime = TableOverlayVisibilityNbt.read(nbt)
@@ -215,7 +217,7 @@ class MahjongRoundInfoEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_LINES, entityData[LINES])
         nbt.putInt(NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES, maximumFaceUpWallTiles)
         ManagedTableNbt.write(nbt, managedTableId)

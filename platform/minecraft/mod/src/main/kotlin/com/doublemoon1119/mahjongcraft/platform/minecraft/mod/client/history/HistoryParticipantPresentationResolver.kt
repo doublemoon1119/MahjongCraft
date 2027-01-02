@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerKeys
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import kotlin.uuid.Uuid
 
@@ -57,7 +57,7 @@ class HistoryParticipantPresentationResolver(
      * @param size 頭像邊長。
      * @param matchId 歷史場次。
      */
-    fun render(participant: HistoryParticipantSummaryDto, context: GuiGraphics, x: Int, y: Int, size: Int, matchId: String? = null) {
+    fun render(participant: HistoryParticipantSummaryDto, context: GuiCanvas, x: Int, y: Int, size: Int, matchId: String? = null) {
         val parsedId = parseUuid(participant.playerId)
         val id = parsedId ?: FALLBACK_UUID
         val isAi = participant.aiStrategyId != null

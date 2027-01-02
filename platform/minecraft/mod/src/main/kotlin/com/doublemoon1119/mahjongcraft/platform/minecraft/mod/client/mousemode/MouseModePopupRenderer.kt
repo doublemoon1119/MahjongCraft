@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
@@ -18,9 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.DiscardSource
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
@@ -58,7 +57,7 @@ class MouseModePopupRenderer(
      *
      * @param context 本次 GUI 繪製環境。
      */
-    fun render(context: GuiGraphics) {
+    fun render(context: GuiCanvas) {
         val client = Minecraft.getInstance()
         if (!MouseModeHook.isAway()) return
         client.level?.entitiesForRendering()?.forEach { tile ->
@@ -119,7 +118,7 @@ class MouseModePopupRenderer(
      * @param content 由左至右的牌。
      * @param opacity 不透明度。
      */
-    private fun draw(context: GuiGraphics, tile: MahjongTileEntity, view: MouseModeCameraView, content: List<PopupTile>, opacity: Float) {
+    private fun draw(context: GuiCanvas, tile: MahjongTileEntity, view: MouseModeCameraView, content: List<PopupTile>, opacity: Float) {
         val (right, up) = view.shot.screenPosition(tile.x, tile.y, tile.z, view.aspect) ?: return
         val (width, height) = sizeOf(content)
         val left = ((right + 1) / 2 * context.guiWidth() - width / 2.0).roundToInt().coerceIn(MARGIN, (context.guiWidth() - MARGIN - width).coerceAtLeast(MARGIN))
@@ -136,7 +135,7 @@ class MouseModePopupRenderer(
      * @param tileTop 牌的垂直位置，提示顯示在上方。
      * @return 提示的範圍。
      */
-    internal fun renderPreview(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle {
+    internal fun renderPreview(context: GuiCanvas, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle {
         val content = listOf(PopupTile(assetKey, claimed = false))
         val (width, height) = sizeOf(content)
         val area = ScreenRectangle(centerX - width / 2, tileTop - DISTANCE - height, width, height)
@@ -165,32 +164,31 @@ class MouseModePopupRenderer(
      * @param appearance 牌組外觀。
      * @param opacity 不透明度。
      */
-    private fun drawAt(context: GuiGraphics, left: Int, top: Int, content: List<PopupTile>, appearance: MinecraftTileSetAppearanceDefinition, opacity: Float) {
+    private fun drawAt(context: GuiCanvas, left: Int, top: Int, content: List<PopupTile>, appearance: MinecraftTileSetAppearanceDefinition, opacity: Float) {
         val (width, height) = sizeOf(content)
-        context.setColor(1f, 1f, 1f, opacity)
-        RenderSystem.enableBlend()
-        context.fillBackground(InterfaceBackground.WORLD_TILE_POPUP, left, top, left + width, top + height, BACKGROUND)
-        content.forEachIndexed { index, popup ->
-            val tileLeft = left + PADDING + index * (TILE_WIDTH + TILE_GAP)
-            val tileTop = top + PADDING + markerHeight(content)
-            tileFaces.renderGui(
-                context = context,
-                assetKey = popup.assetKey,
-                x = tileLeft,
-                y = tileTop,
-                width = TILE_WIDTH,
-                height = TILE_HEIGHT,
-                appearance = appearance,
-            )
-            if (popup.claimed) {
-                ClaimedTileMarker.ROW_WIDTHS.forEachIndexed { row, rowWidth ->
-                    val rowLeft = tileLeft + TILE_WIDTH / 2 - rowWidth / 2
-                    val rowTop = top + PADDING + row
-                    context.fill(rowLeft, rowTop, rowLeft + rowWidth, rowTop + 1, ClaimedTileMarker.COLOR)
+        context.tinted(opacity) {
+            context.fillBackground(InterfaceBackground.WORLD_TILE_POPUP, left, top, left + width, top + height, BACKGROUND)
+            content.forEachIndexed { index, popup ->
+                val tileLeft = left + PADDING + index * (TILE_WIDTH + TILE_GAP)
+                val tileTop = top + PADDING + markerHeight(content)
+                tileFaces.renderGui(
+                    context = context,
+                    assetKey = popup.assetKey,
+                    x = tileLeft,
+                    y = tileTop,
+                    width = TILE_WIDTH,
+                    height = TILE_HEIGHT,
+                    appearance = appearance,
+                )
+                if (popup.claimed) {
+                    ClaimedTileMarker.ROW_WIDTHS.forEachIndexed { row, rowWidth ->
+                        val rowLeft = tileLeft + TILE_WIDTH / 2 - rowWidth / 2
+                        val rowTop = top + PADDING + row
+                        context.fill(rowLeft, rowTop, rowLeft + rowWidth, rowTop + 1, ClaimedTileMarker.COLOR)
+                    }
                 }
             }
         }
-        context.setColor(1f, 1f, 1f, 1f)
     }
 
     private companion object {

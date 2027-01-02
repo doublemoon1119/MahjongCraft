@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeDemoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
@@ -23,23 +25,21 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
-import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -275,7 +275,7 @@ internal class GuideScreen(
      * @param mouseY 游標垂直位置。
      * @param delta 畫面更新比例。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         if (language !== Language.getInstance()) rebuildWidgets()
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
@@ -288,18 +288,18 @@ internal class GuideScreen(
         if (scroll.isDragging || draggingScene != null) return
         when (tooltip) {
             is ContentTooltip.Scene -> context.renderTooltip(
-                font,
-                sceneTooltipLines(tooltip.hover.region),
-                GuideTooltipPlacement(anchorTop = tooltip.hover.top, anchorBottom = tooltip.hover.bottom),
-                mouseX,
-                mouseY,
+                font = font,
+                lines = sceneTooltipLines(tooltip.hover.region),
+                positioner = GuideTooltipPlacement(anchorTop = tooltip.hover.top, anchorBottom = tooltip.hover.bottom),
+                mouseX = mouseX,
+                mouseY = mouseY,
             )
             is ContentTooltip.MouseMode -> context.renderTooltip(
-                font,
-                font.split(Component.translatable(mouseModeDescription(tooltip.hover.part)), tooltipWidth()),
-                GuideTooltipPlacement(anchorTop = tooltip.hover.area.top(), anchorBottom = tooltip.hover.area.bottom()),
-                mouseX,
-                mouseY,
+                font = font,
+                lines = font.split(Component.translatable(mouseModeDescription(tooltip.hover.part)), tooltipWidth()),
+                positioner = GuideTooltipPlacement(anchorTop = tooltip.hover.area.top(), anchorBottom = tooltip.hover.area.bottom()),
+                mouseX = mouseX,
+                mouseY = mouseY,
             )
             is ContentTooltip.Item -> context.renderComponentTooltip(font, tooltip.lines, mouseX, mouseY)
             null -> Unit
@@ -316,7 +316,7 @@ internal class GuideScreen(
      * @return 游標指向的場景區塊或配方物品的提示。沒有時為 null。
      */
     private fun renderContent(
-        context: GuiGraphics,
+        context: GuiCanvas,
         mouseX: Int,
         mouseY: Int,
         delta: Float,
@@ -396,7 +396,7 @@ internal class GuideScreen(
      * @param originY 內容原點套用捲動後的垂直位置。
      */
     private fun renderLabel(
-        context: GuiGraphics,
+        context: GuiCanvas,
         label: GuideElement.Label,
         originX: Int,
         originY: Int,
@@ -432,7 +432,7 @@ internal class GuideScreen(
      * @return 游標指向的物品提示。沒有時為 null。
      */
     private fun renderRecipe(
-        context: GuiGraphics,
+        context: GuiCanvas,
         recipe: GuideRecipeLayout,
         originX: Int,
         originY: Int,
@@ -444,21 +444,21 @@ internal class GuideScreen(
         val panelY = originY + recipe.top
         context.blit(CRAFTING_TABLE_TEXTURE, panelX, panelY, 0, 0, GuideRecipeLayout.PANEL_WIDTH, GuideRecipeLayout.PANEL_TOP_HEIGHT)
         context.blit(
-            CRAFTING_TABLE_TEXTURE,
-            panelX,
-            panelY + GuideRecipeLayout.PANEL_TOP_HEIGHT,
-            0,
-            GuideRecipeLayout.PANEL_BORDER_V,
-            GuideRecipeLayout.PANEL_WIDTH,
-            GuideRecipeLayout.PANEL_BORDER_HEIGHT,
+            texture = CRAFTING_TABLE_TEXTURE,
+            x = panelX,
+            y = panelY + GuideRecipeLayout.PANEL_TOP_HEIGHT,
+            u = 0,
+            v = GuideRecipeLayout.PANEL_BORDER_V,
+            width = GuideRecipeLayout.PANEL_WIDTH,
+            height = GuideRecipeLayout.PANEL_BORDER_HEIGHT,
         )
         context.drawString(
-            font,
-            Component.translatable(MinecraftGuideScreenKeys.SETUP_RECIPE),
-            originX + recipe.titleX,
-            originY + recipe.titleY,
-            CONTAINER_TITLE_COLOR,
-            false,
+            font = font,
+            text = Component.translatable(MinecraftGuideScreenKeys.SETUP_RECIPE),
+            x = originX + recipe.titleX,
+            y = originY + recipe.titleY,
+            color = CONTAINER_TITLE_COLOR,
+            shadow = false,
         )
         val cycle = (measuringTimeNow() / INGREDIENT_CYCLE).toInt()
         var hovered: ItemStack? = null
@@ -472,11 +472,11 @@ internal class GuideScreen(
         val name = fitClientText(font, current.output.hoverName, recipe.width)
         context.drawCenteredString(font, name, centerX, originY + recipe.nameY, ScreenRendering.TEXT_COLOR)
         context.drawCenteredString(
-            font,
-            "${recipeIndex + 1}/${recipes.size}",
-            centerX,
-            originY + recipe.controlsY + (GuideRecipeLayout.CONTROL_SIZE - GuideContentLayout.LINE_HEIGHT) / 2 + 1,
-            ScreenRendering.MUTED_TEXT_COLOR,
+            font = font,
+            text = "${recipeIndex + 1}/${recipes.size}",
+            centerX = centerX,
+            y = originY + recipe.controlsY + (GuideRecipeLayout.CONTROL_SIZE - GuideContentLayout.LINE_HEIGHT) / 2 + 1,
+            color = ScreenRendering.MUTED_TEXT_COLOR,
         )
         val client = minecraft ?: return null
         return hovered?.let { getTooltipFromItem(client, it) }
@@ -494,7 +494,7 @@ internal class GuideScreen(
      * @return 游標指著有物品的格子時為 true。
      */
     private fun renderItem(
-        context: GuiGraphics,
+        context: GuiCanvas,
         stack: ItemStack?,
         x: Int,
         y: Int,
@@ -507,7 +507,7 @@ internal class GuideScreen(
             context.renderItemDecorations(font, it, x, y)
         }
         val hovered = mouseX in x until x + size && mouseY in y until y + size
-        if (hovered) AbstractContainerScreen.renderSlotHighlight(context, x, y, 0)
+        if (hovered) context.renderSlotHighlight(x, y)
         return hovered && stack != null
     }
 
@@ -558,15 +558,15 @@ internal class GuideScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT &&
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT &&
             layout.onScrollbar(mouseX, mouseY) &&
             scroll.press(mouseY = mouseY, layout = layout, contentHeight = content.height)
         ) {
             return true
         }
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && layout.inContent(mouseX, mouseY)) {
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && layout.inContent(mouseX, mouseY)) {
             val originY = layout.contentTop - scroll.offset
             val index = content.elements.indices.firstOrNull { index ->
                 val element = content.elements[index]
@@ -585,21 +585,21 @@ internal class GuideScreen(
         return false
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         if (scroll.drag(mouseY = mouseY, layout = layout, contentHeight = content.height)) return true
-        val index = draggingScene ?: return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        val index = draggingScene ?: return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         yawOffsets[index] = ((yawOffsets[index] ?: 0f) + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
         return true
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             val wasDraggingScene = draggingScene != null
             draggingScene = null
             if (scroll.release() || wasDraggingScene) return true
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 返回原畫面，或從按鍵與指令開啟時關回遊戲。 */
@@ -655,7 +655,7 @@ internal class GuideScreen(
         const val OUTSIDE = Int.MIN_VALUE / 2
 
         /** 原版工作台介面圖。 */
-        val CRAFTING_TABLE_TEXTURE: ResourceLocation = resourceId("textures/gui/container/crafting_table.png")
+        val CRAFTING_TABLE_TEXTURE: Identifier = resourceId("textures/gui/container/crafting_table.png")
 
         /** 原版容器標題的文字顏色。 */
         const val CONTAINER_TITLE_COLOR = 0x404040

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
 import net.minecraft.nbt.CompoundTag
 
 /**
@@ -35,5 +36,5 @@ internal object NonBlockingPresentationLeaseCodec {
      * @param nbt 含豁免到期欄位的 NBT compound。
      * @return 豁免的絕對到期時間。缺少欄位時使用 [NO_LEASE]。
      */
-    fun read(nbt: CompoundTag): Long = nbt.getLong(NBT_KEY)
+    fun read(nbt: CompoundTag): Long = nbt.readLong(NBT_KEY)
 }

@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementStatisticIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.registerCriterion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.stats.StatFormatter
 import net.minecraft.stats.Stats
 
@@ -22,9 +22,9 @@ object ModAchievements {
     /**
      * 已註冊的統計，以統計 ID 字串索引。
      *
-     * 原版自訂統計 registry 以物件本身比對值，累加與讀取統計必須使用註冊時的同一個 [ResourceLocation]。
+     * 原版自訂統計 registry 以物件本身比對值，累加與讀取統計必須使用註冊時的同一個 [Identifier]。
      */
-    private val statistics = mutableMapOf<String, ResourceLocation>()
+    private val statistics = mutableMapOf<String, Identifier>()
 
     /**
      * 登記進度條件與全部通用統計。
@@ -58,10 +58,10 @@ object ModAchievements {
     }
 
     /**
-     * 取得 [statisticId] 註冊時使用的 [ResourceLocation]。
+     * 取得 [statisticId] 註冊時使用的 [Identifier]。
      *
      * @param statisticId 已註冊的統計 ID。
-     * @return 註冊時的 [ResourceLocation]。
+     * @return 註冊時的 [Identifier]。
      */
-    fun statistic(statisticId: String): ResourceLocation = statistics.getValue(statisticId)
+    fun statistic(statisticId: String): Identifier = statistics.getValue(statisticId)
 }

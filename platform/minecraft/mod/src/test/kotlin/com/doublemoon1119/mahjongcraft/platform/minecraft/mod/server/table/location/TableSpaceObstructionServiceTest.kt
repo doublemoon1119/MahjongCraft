@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionDelivery
@@ -21,7 +22,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -322,11 +322,11 @@ class TableSpaceObstructionServiceTest {
         /** 送出時丟出例外的桌子。 */
         val failingTables = mutableSetOf<String>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -337,7 +337,7 @@ class TableSpaceObstructionServiceTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf) {
             check(failingPlayers.none { it === player }) { "Enqueue failed" }
             val payload = bundledNetworkJson().decodeFromString(TableSpaceObstructionPayloadDto.serializer(), buf.readUtf())
             check(payload.tableId !in failingTables) { "Enqueue failed" }
@@ -346,7 +346,7 @@ class TableSpaceObstructionServiceTest {
         }
 
         override fun registerServerReceiver(
-            channelId: ResourceLocation,
+            channelId: Identifier,
             receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit,
         ) = error("Not used in these tests")
     }

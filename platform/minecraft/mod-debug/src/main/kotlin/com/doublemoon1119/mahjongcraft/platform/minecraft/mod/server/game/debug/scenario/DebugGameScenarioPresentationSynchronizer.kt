@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
@@ -13,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocat
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 
 /**
  * 以正式呈現介面重建開發情境的完整桌面，整批同步提交到呈現佇列。
@@ -52,7 +52,7 @@ class DebugGameScenarioPresentationSynchronizer(
             steps.step {
                 ownership.launch(game.id, game.matchId, game.openingGeneration, "removeScenarioPresentation", blocksTable = true) { world, _ ->
                     val location = requireNotNull(tableLocationRegistry.get(game.id)?.location) { "No table location for debug scenario" }
-                    val dimensionId = requireNotNull(ResourceLocation.tryParse(location.dimensionId)) { "Invalid table dimension ID" }
+                    val dimensionId = requireNotNull(Identifier.tryParse(location.dimensionId)) { "Invalid table dimension ID" }
                     val level = requireNotNull(world.server.getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId))) { "Table world is not loaded" }
                     presentationCleaner.removeLoaded(level, game.id, BlockPos(location.x, location.y, location.z))
                 }

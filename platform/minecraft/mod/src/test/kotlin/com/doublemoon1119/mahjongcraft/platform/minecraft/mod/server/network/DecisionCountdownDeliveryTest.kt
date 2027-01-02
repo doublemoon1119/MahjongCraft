@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -68,7 +69,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.Services
 import net.minecraft.server.level.ServerPlayer
@@ -435,25 +435,25 @@ class DecisionCountdownDeliveryTest {
      * @property channelId 頻道。
      * @property body 封包內容。
      */
-    private class SentPacket(val player: ServerPlayer, val channelId: ResourceLocation, val body: String)
+    private class SentPacket(val player: ServerPlayer, val channelId: Identifier, val body: String)
 
     /** 依送出順序記錄送給玩家的封包。 */
     private class RecordingTransport : PacketTransport {
         /** 送出的封包。 */
         val sent = mutableListOf<SentPacket>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
             sent += SentPacket(player, packet.channelId, (packet.native as FriendlyByteBuf).readUtf())
         }
 
         override fun registerServerReceiver(
-            channelId: ResourceLocation,
+            channelId: Identifier,
             receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit,
         ) = error("Not used in these tests")
     }

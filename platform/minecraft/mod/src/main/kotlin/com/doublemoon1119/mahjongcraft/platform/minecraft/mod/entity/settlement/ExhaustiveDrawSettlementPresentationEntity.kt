@@ -6,6 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -203,18 +206,18 @@ class ExhaustiveDrawSettlementPresentationEntity(
         data.define(PLAYERS, "")
     }
 
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(START_GAME_TIME, nbt.getLong(NBT_START_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_END_GAME_TIME))
-        entityData.set(REASON_ID, nbt.getString(NBT_REASON_ID))
-        entityData.set(AFTER_WINS, nbt.getBoolean(NBT_AFTER_WINS))
-        entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS))
+        entityData.set(START_GAME_TIME, nbt.readLong(NBT_START_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_END_GAME_TIME))
+        entityData.set(REASON_ID, nbt.readString(NBT_REASON_ID))
+        entityData.set(AFTER_WINS, nbt.readBoolean(NBT_AFTER_WINS))
+        entityData.set(PLAYERS, nbt.readString(NBT_PLAYERS))
         readAnimationQueueFromNbt(nbt)
     }
 
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putLong(NBT_START_GAME_TIME, startGameTime)

@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedMatchNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import net.minecraft.nbt.CompoundTag
@@ -125,7 +127,7 @@ class TablePropTileEntity(
      *
      * @param nbt 接收資料的實體存檔。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         ManagedTableNbt.write(nbt, managedTableId)
         ManagedMatchNbt.write(nbt, managedMatchId)
         TablePropIdentityNbt.write(nbt, placementId, tablePropRuleModuleId)
@@ -140,16 +142,16 @@ class TablePropTileEntity(
      *
      * @param nbt 已保存的實體資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         managedTableId = ManagedTableNbt.read(nbt)
         managedMatchId = ManagedMatchNbt.read(nbt)
         val identity = TablePropIdentityNbt.read(nbt)
         placementId = identity?.placementId.orEmpty()
         tablePropRuleModuleId = identity?.ruleModuleId.orEmpty()
-        faceData = nbt.getString(NBT_KEY_FACE)
-        assetKey = nbt.getString(NBT_KEY_ASSET_KEY).ifBlank { UNKNOWN_TILE_ASSET_KEY }
-        appearanceId = nbt.getString(NBT_KEY_APPEARANCE_ID).ifBlank { BuiltInMinecraftTileAppearances.DEFAULT.id }
-        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
+        faceData = nbt.readString(NBT_KEY_FACE)
+        assetKey = nbt.readString(NBT_KEY_ASSET_KEY).ifBlank { UNKNOWN_TILE_ASSET_KEY }
+        appearanceId = nbt.readString(NBT_KEY_APPEARANCE_ID).ifBlank { BuiltInMinecraftTileAppearances.DEFAULT.id }
+        entityData.set(TILE_SCALE, nbt.readFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
     }
 
     private companion object {

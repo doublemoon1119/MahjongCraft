@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -13,12 +15,8 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.phys.EntityHitResult
 import kotlin.math.abs
 import kotlin.uuid.toKotlinUuid
@@ -57,21 +55,20 @@ import kotlin.uuid.toKotlinUuid
  */
 class MahjongTileSelectionConfirmEntityRenderer(
     context: EntityRendererProvider.Context,
-) : EntityRenderer<MahjongTileSelectionConfirmEntity>(context) {
+) : CanvasEntityRenderer<MahjongTileSelectionConfirmEntity>(context) {
     private val textRenderer: Font = context.font
 
-    override fun render(
+    override fun draw(
         entity: MahjongTileSelectionConfirmEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (entity.isInvisible) return
         val localPlayerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid() ?: return
         if (entity.holderId != localPlayerId) return
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
 
         val hovered = isHovered(entity)
         val baseText = Component.translatable(MinecraftHudKeys.TILE_SELECTION_CONFIRM)
@@ -86,7 +83,7 @@ class MahjongTileSelectionConfirmEntityRenderer(
         val widthPx = (neededWidthBlocks / TEXT_SCALE).toFloat()
         val drawLabel = if (hovered) measurementLabel else baseText
 
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
             panelMatrices.pushPose()
             panelMatrices.translate(0.0, MahjongTileSelectionConfirmEntity.HEIGHT / 2.0, 0.0)
             panelMatrices.mulPose(Axis.YP.rotationDegrees(yaw))
@@ -94,7 +91,7 @@ class MahjongTileSelectionConfirmEntityRenderer(
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             // 兩面背對背，只畫觀看者那一側的一面，兩面不會互相透出或閃爍。
             if (!WorldPanelRenderer.facesViewer(panelMatrices)) panelMatrices.mulPose(Axis.YP.rotationDegrees(180f))
-            renderFace(drawLabel, confirmable, widthPx, panelMatrices, panelConsumers)
+            renderFace(drawLabel, confirmable, widthPx, panelMatrices, panelCanvas)
             panelMatrices.popPose()
         }
     }
@@ -125,9 +122,9 @@ class MahjongTileSelectionConfirmEntityRenderer(
      * @param confirmable 選取數量是否符合可送出的條件。
      * @param widthPx 背景及文字可用寬度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板與文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderFace(label: Component, confirmable: Boolean, widthPx: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderFace(label: Component, confirmable: Boolean, widthPx: Float, matrices: PoseStack, canvas: WorldCanvas) {
         val textColor = if (confirmable) CONFIRMABLE_TEXT_COLOR else NOT_CONFIRMABLE_TEXT_COLOR
         val height = textRenderer.lineHeight
         WorldPanelRenderer.drawPanel(
@@ -139,25 +136,21 @@ class MahjongTileSelectionConfirmEntityRenderer(
             color = BACKGROUND_COLOR,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         val maxTextWidthPx = (widthPx - PANEL_PADDING * 2f).toInt().coerceAtLeast(0)
         val fittedText = fitClientText(label.string, maxTextWidthPx, textRenderer::width)
         val fittedWidth = textRenderer.width(fittedText)
         WorldPanelRenderer.drawText(
-            renderer = textRenderer,
             text = Component.literal(fittedText),
             x = -fittedWidth / 2.0f,
             y = -height / 2.0f,
             color = textColor,
             z = TEXT_Z,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
     }
-
-    /** 純文字顯示，不提供單一 texture。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: MahjongTileSelectionConfirmEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     private companion object {
         /** 文字縮放。 */

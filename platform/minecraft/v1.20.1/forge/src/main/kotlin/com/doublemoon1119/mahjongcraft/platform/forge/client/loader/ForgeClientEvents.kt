@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.client.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
@@ -12,11 +15,9 @@ import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
@@ -85,7 +86,7 @@ object ForgeClientEvents : ClientEvents {
     private class CoreShader(val id: ResourceLocation, val format: VertexFormat, val onLoaded: (ShaderInstance) -> Unit)
 
     /** 等待 Forge 畫面疊加層登記事件、要畫在聊天欄之前的 HUD。 */
-    private val pendingHudBeforeChat = mutableListOf<(GuiGraphics) -> Unit>()
+    private val pendingHudBeforeChat = mutableListOf<(GuiCanvas) -> Unit>()
 
     /**
      * 接上本 mod 的事件匯流排，在 Forge 的登記事件中加入保留的按鍵與資源重載監聽。
@@ -100,7 +101,7 @@ object ForgeClientEvents : ClientEvents {
         }
         modBus.addListener(EventPriority.NORMAL, false, RegisterGuiOverlaysEvent::class.java) { event ->
             pendingHudBeforeChat.forEachIndexed { index, listener ->
-                event.registerBelow(VanillaGuiOverlay.CHAT_PANEL.id(), "hud_before_chat_$index") { _, graphics, _, _, _ -> listener(graphics) }
+                event.registerBelow(VanillaGuiOverlay.CHAT_PANEL.id(), "hud_before_chat_$index") { _, graphics, _, _, _ -> listener(GuiCanvas(graphics)) }
             }
             pendingHudBeforeChat.clear()
         }
@@ -218,7 +219,7 @@ object ForgeClientEvents : ClientEvents {
     }
 
     /** Forge 不以原版 `Gui.render` 繪製遊戲畫面，改以排在聊天欄下面的疊加層提供這個時間點。 */
-    override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
+    override fun onHudRenderBeforeChat(listener: (GuiCanvas) -> Unit) {
         pendingHudBeforeChat += listener
     }
 
@@ -234,15 +235,15 @@ object ForgeClientEvents : ClientEvents {
         }
     }
 
-    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
-        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, event.guiGraphics, event.mouseX, event.mouseY) }
+    override fun onScreenRenderAfter(listener: (Screen, GuiCanvas, Int, Int) -> Unit) {
+        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, GuiCanvas(event.guiGraphics), event.mouseX, event.mouseY) }
     }
 
     /** 以畫完方塊實體的階段作為除錯線條之前的時間點。線條寫入用戶端共用的緩衝區，由原版在之後送出。 */
-    override fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit) {
+    override fun onWorldRenderBeforeDebug(listener: (PoseStack, WorldCanvas, Camera) -> Unit) {
         listen<RenderLevelStageEvent> { event ->
             if (event.stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-                listener(event.poseStack, Minecraft.getInstance().renderBuffers().bufferSource(), event.camera)
+                listener(event.poseStack, BatchedWorldCanvas.shared(), event.camera)
             }
         }
     }

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Manage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.replyingOnFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -24,7 +25,6 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
@@ -68,7 +68,7 @@ class DebugScenarioCommand(
             source.sendFailure(Component.literal("This debug scenario requires a player"))
             return FAILURE
         }
-        val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
+        val scenarioId = IdentifierArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
         val start = DebugScenarioRecovery.MatchStart { seatOrder, matchId, expectedRoom ->
             val outcome = CompletableDeferred<Outcome<Uuid, RoomError>?>()
             withContext(dispatchers.main) {
@@ -192,7 +192,7 @@ class DebugScenarioCommand(
             source.sendFailure(Component.literal("This debug scenario requires a player"))
             return FAILURE
         }
-        val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
+        val scenarioId = IdentifierArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
         scope.launch {
             val result = replyingOnFailure(source, dispatchers) { operation(player.uuid.toKotlinUuid(), scenarioId) }
             withContext(dispatchers.main) {
@@ -229,7 +229,7 @@ class DebugScenarioCommand(
             .then(literal(LIST_SUBCOMMAND).executes { context -> listScenarios(context, registry) })
             .then(
                 literal(LOAD_SUBCOMMAND).then(
-                    argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
+                    argument(SCENARIO_ID_ARGUMENT, IdentifierArgument.id())
                         .suggests { _, builder -> suggestScenarioIds(builder, registry) }
                         .executes { context -> commands.execute(context.source) { it.loadScenario(context) } }
                         .then(
@@ -242,7 +242,7 @@ class DebugScenarioCommand(
             )
             .then(
                 literal(STRESS_SUBCOMMAND).then(
-                    argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
+                    argument(SCENARIO_ID_ARGUMENT, IdentifierArgument.id())
                         .suggests { _, builder -> suggestScenarioIds(builder, registry) }
                         .then(
                             argument(PRESENTATION_COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_PRESENTATION_COUNT, MAX_PRESENTATION_COUNT))

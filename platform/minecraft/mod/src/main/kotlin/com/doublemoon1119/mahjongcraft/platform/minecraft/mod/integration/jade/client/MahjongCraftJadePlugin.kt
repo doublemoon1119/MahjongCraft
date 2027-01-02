@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import org.koin.core.context.GlobalContext
@@ -52,7 +52,7 @@ class MahjongCraftJadePlugin : IWailaPlugin {
 
     /** 牌桌的資訊。 */
     private object TableProvider : IBlockComponentProvider {
-        override fun getUid(): ResourceLocation = TABLE_ID
+        override fun getUid(): Identifier = TABLE_ID
 
         override fun appendTooltip(tooltip: ITooltip, accessor: BlockAccessor, config: IPluginConfig) {
             CALLS.call(Unit) {
@@ -68,10 +68,10 @@ class MahjongCraftJadePlugin : IWailaPlugin {
      * @property line 組成要顯示的文字，沒有內容時為 `null`。
      */
     private class EntityProvider(
-        private val id: ResourceLocation,
+        private val id: Identifier,
         private val line: (ClientObjectInfo, Entity) -> Component?,
     ) : IEntityComponentProvider {
-        override fun getUid(): ResourceLocation = id
+        override fun getUid(): Identifier = id
 
         override fun appendTooltip(tooltip: ITooltip, accessor: EntityAccessor, config: IPluginConfig) {
             CALLS.call(Unit) {
@@ -86,16 +86,16 @@ class MahjongCraftJadePlugin : IWailaPlugin {
         private val CALLS = OptionalModCalls("Jade", mahjongCraftLogger(MahjongCraftJadePlugin::class)) { GlobalContext.getOrNull()?.get<LoaderPlatform>()?.versionOf("jade") }
 
         /** 牌桌資訊的開關 ID。 */
-        val TABLE_ID: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "table")
+        val TABLE_ID: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "table")
 
         /** 麻將牌與桌面展示牌資訊的開關 ID。 */
-        val TILE_ID: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "tile")
+        val TILE_ID: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "tile")
 
         /** 點棒資訊的開關 ID。 */
-        val SCORING_STICK_ID: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "scoring_stick")
+        val SCORING_STICK_ID: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "scoring_stick")
 
         /** 麻將機器人資訊的開關 ID。 */
-        val BOT_ID: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "bot")
+        val BOT_ID: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "bot")
 
         /** 取得物件資訊。用戶端啟動完成後才會被呼叫。 */
         private fun objectInfo(): ClientObjectInfo = GlobalContext.get().get()

@@ -18,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.DistinctFailureGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerScoreChange
@@ -175,21 +177,21 @@ class MahjongPlayerInfoEntity(
         data.define(SCORE_CHANGES, "[]")
     }
 
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS).ifBlank { "[]" })
-        dealerPlayerId = nbt.getString(NBT_DEALER).takeIf(String::isNotBlank)?.let { parseCanonicalUuid(it) }
-        entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.getString(NBT_FACING)).name)
+    override fun readSavedData(nbt: CompoundTag) {
+        entityData.set(PLAYERS, nbt.readString(NBT_PLAYERS).ifBlank { "[]" })
+        dealerPlayerId = nbt.readString(NBT_DEALER).takeIf(String::isNotBlank)?.let { parseCanonicalUuid(it) }
+        entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.readString(NBT_FACING)).name)
         managedTableId = ManagedTableNbt.read(nbt)
         managedMatchId = ManagedMatchNbt.read(nbt)
         if (nbt.contains(NBT_CONTROLLER_X)) {
-            controllerPos = BlockPos(nbt.getInt(NBT_CONTROLLER_X), nbt.getInt(NBT_CONTROLLER_Y), nbt.getInt(NBT_CONTROLLER_Z))
+            controllerPos = BlockPos(nbt.readInt(NBT_CONTROLLER_X), nbt.readInt(NBT_CONTROLLER_Y), nbt.readInt(NBT_CONTROLLER_Z))
         }
         hiddenUntilGameTime = TableOverlayVisibilityNbt.read(nbt)
         readAnimationQueueFromNbt(nbt)
         applyVisibility()
     }
 
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_PLAYERS, entityData[PLAYERS])
         dealerPlayerId?.let { nbt.putString(NBT_DEALER, it.toString()) }
         nbt.putString(NBT_FACING, entityData[TABLE_FACING])

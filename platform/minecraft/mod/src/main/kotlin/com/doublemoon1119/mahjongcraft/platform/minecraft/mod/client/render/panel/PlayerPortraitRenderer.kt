@@ -7,6 +7,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.portraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
@@ -23,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.skinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceProviderException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistry
@@ -31,15 +35,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.isKnownTileAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.PlayerModelPart
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
@@ -137,7 +136,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param worldEntityId 同一授權快照中的即時實體 UUID。
      * @return 已直接畫出模型時為 true。
      */
-    internal fun renderActorModel(snapshot: AiCharacterSnapshot?, id: String?, context: GuiGraphics, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid?): Boolean {
+    internal fun renderActorModel(snapshot: AiCharacterSnapshot?, id: String?, context: GuiCanvas, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid?): Boolean {
         if (id != null && snapshot?.definition?.preview?.capabilityId != id) return false
         return previews.renderModel(snapshot, context, area, mouseX, mouseY, worldEntityId)
     }
@@ -154,7 +153,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param alpha 顯示透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      * @param historyMatchId 歷史場次。指定時使用該場保存的 AI 外觀，null 時使用目前世界中的外觀。
      */
     fun render(
@@ -166,10 +165,10 @@ class PlayerPortraitRenderer internal constructor(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         historyMatchId: Uuid? = null,
     ) {
-        renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, consumers) }
+        renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, canvas) }
     }
 
     /**
@@ -188,11 +187,11 @@ class PlayerPortraitRenderer internal constructor(
     fun renderGui(
         playerId: Uuid,
         isAi: Boolean,
-        context: GuiGraphics,
+        context: GuiCanvas,
         x: Int,
         y: Int,
         size: Int,
-        skinTexture: ResourceLocation? = null,
+        skinTexture: Identifier? = null,
         historyMatchId: Uuid? = null,
     ) {
         renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) }
@@ -209,7 +208,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param y 左上角垂直位置。
      * @param size 頭像邊長。
      */
-    fun renderExcludedGui(tableId: Uuid, playerId: Uuid, isAi: Boolean, context: GuiGraphics, x: Int, y: Int, size: Int) {
+    fun renderExcludedGui(tableId: Uuid, playerId: Uuid, isAi: Boolean, context: GuiCanvas, x: Int, y: Int, size: Int) {
         val snapshot = characters.find(tableId)?.excludedPlayers?.get(playerId)
         renderPortraitWithFallback(
             resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, snapshot) },
@@ -259,11 +258,11 @@ class PlayerPortraitRenderer internal constructor(
     private fun renderGuiSource(
         source: PlayerPortraitSource,
         playerId: Uuid,
-        context: GuiGraphics,
+        context: GuiCanvas,
         x: Int,
         y: Int,
         size: Int,
-        skinTexture: ResourceLocation?,
+        skinTexture: Identifier?,
     ) {
         when (source) {
             PlayerPortraitSource.PlayerSkinFace -> {
@@ -273,9 +272,7 @@ class PlayerPortraitRenderer internal constructor(
                     ?: defaultSkinTextures(playerId.toJavaUuid()).texture
                 context.blit(texture, x, y, size, size, 8f, 8f, 8, 8, 64, 64)
                 if (modelPartShown(playerId, PlayerModelPart.HAT)) {
-                    RenderSystem.enableBlend()
-                    context.blit(texture, x, y, size, size, 40f, 8f, 8, 8, 64, 64)
-                    RenderSystem.disableBlend()
+                    context.blit(texture, x, y, size, size, 40f, 8f, 8, 8, 64, 64, translucent = true)
                 }
             }
             is PlayerPortraitSource.TileFace -> {
@@ -299,7 +296,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param alpha 顯示透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderSource(
         source: PlayerPortraitSource,
@@ -310,16 +307,16 @@ class PlayerPortraitRenderer internal constructor(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) = when (source) {
-        PlayerPortraitSource.PlayerSkinFace -> renderSkin(playerId, x, y, size, alpha, z, matrices, consumers)
+        PlayerPortraitSource.PlayerSkinFace -> renderSkin(playerId, x, y, size, alpha, z, matrices, canvas)
         is PlayerPortraitSource.TileFace -> tileFaces.renderWorldPanel(
             assetKey = source.assetKey, centerX = x + size / 2f, centerY = y + size / 2f, width = size * TILE_ASPECT_RATIO, height = size,
-            alpha = alpha, z = z, matrices = matrices, consumers = consumers,
+            alpha = alpha, z = z, matrices = matrices, canvas = canvas,
         )
         is PlayerPortraitSource.TextureRegion -> renderRegion(
             texture = resourceId(source.resourceId), x = x, y = y, width = size, height = size, alpha = alpha, z = z,
-            u0 = source.u0, v0 = source.v0, u1 = source.u1, v1 = source.v1, usesEntityLayer = false, matrices = matrices, consumers = consumers,
+            u0 = source.u0, v0 = source.v0, u1 = source.u1, v1 = source.v1, usesEntityLayer = false, matrices = matrices, canvas = canvas,
         )
     }
 
@@ -333,7 +330,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param alpha 顯示透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderSkin(
         playerId: Uuid,
@@ -343,15 +340,15 @@ class PlayerPortraitRenderer internal constructor(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val uuid = playerId.toJavaUuid()
         val texture = profiles.resolvedSkinTexture(playerId)
             ?: Minecraft.getInstance().connection?.getPlayerInfo(uuid)?.skinTextures()?.texture
             ?: defaultSkinTextures(uuid).texture
-        renderRegion(texture, x, y, size, size, alpha, z, 8f / 64f, 8f / 64f, 16f / 64f, 16f / 64f, true, matrices, consumers)
+        renderRegion(texture, x, y, size, size, alpha, z, 8f / 64f, 8f / 64f, 16f / 64f, 16f / 64f, true, matrices, canvas)
         if (modelPartShown(playerId, PlayerModelPart.HAT)) {
-            renderRegion(texture, x, y, size, size, alpha, z - HAT_LAYER_DEPTH, 40f / 64f, 8f / 64f, 48f / 64f, 16f / 64f, true, matrices, consumers)
+            renderRegion(texture, x, y, size, size, alpha, z - HAT_LAYER_DEPTH, 40f / 64f, 8f / 64f, 48f / 64f, 16f / 64f, true, matrices, canvas)
         }
     }
 
@@ -371,10 +368,10 @@ class PlayerPortraitRenderer internal constructor(
      * @param v1 UV 下側終點。
      * @param usesEntityLayer 是否使用含 overlay/normal 的 entity render layer。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供貼圖頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderRegion(
-        texture: ResourceLocation,
+        texture: Identifier,
         x: Float,
         y: Float,
         width: Float,
@@ -387,24 +384,25 @@ class PlayerPortraitRenderer internal constructor(
         v1: Float,
         usesEntityLayer: Boolean,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
-        val layer = if (usesEntityLayer) RenderType.entityTranslucent(texture) else UnlitImageRenderType.get(texture)
-        val buffer = consumers.getBuffer(layer)
-        val matrix = matrices.last().pose()
-        val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        fun vertex(px: Float, py: Float, u: Float, v: Float) {
-            val vertex = buffer.addVertex(matrix, px, py, z).setColor(255, 255, 255, a).setUv(u, v)
-            if (usesEntityLayer) {
-                vertex.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0f, 0f, 1f).finishVertex()
-            } else {
-                vertex.setLight(LightTexture.FULL_BRIGHT).finishVertex()
+        val layer = if (usesEntityLayer) WorldLayers.entityTranslucent(texture) else UnlitImageRenderType.get(texture)
+        canvas.geometry(matrices, layer) { pose, buffer ->
+            val matrix = pose.pose()
+            val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+            fun vertex(px: Float, py: Float, u: Float, v: Float) {
+                val vertex = buffer.addVertex(matrix, px, py, z).setColor(255, 255, 255, a).setUv(u, v)
+                if (usesEntityLayer) {
+                    vertex.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0f, 0f, 1f).finishVertex()
+                } else {
+                    vertex.setLight(LightTexture.FULL_BRIGHT).finishVertex()
+                }
             }
+            vertex(x, y, u0, v0)
+            vertex(x + width, y, u1, v0)
+            vertex(x + width, y + height, u1, v1)
+            vertex(x, y + height, u0, v1)
         }
-        vertex(x, y, u0, v0)
-        vertex(x + width, y, u1, v0)
-        vertex(x + width, y + height, u1, v1)
-        vertex(x, y + height, u0, v1)
     }
 
     /**

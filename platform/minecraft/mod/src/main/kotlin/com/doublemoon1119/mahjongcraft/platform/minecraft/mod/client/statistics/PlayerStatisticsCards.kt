@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftSt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import kotlin.math.abs
 import kotlin.uuid.Uuid
@@ -99,7 +99,7 @@ internal class PlayerStatisticsCards(
      * @param detail 名稱下方的文字。沒有時為 null。
      * @param note 名稱下方靠右的說明。沒有時為 null。
      */
-    fun renderPlayer(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, playerId: Uuid, name: Component, detail: Component?, note: Component?) {
+    fun renderPlayer(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, playerId: Uuid, name: Component, detail: Component?, note: Component?) {
         val card = layout.player
         drawing.card(context, card, offset)
         val top = offset + card.y
@@ -132,7 +132,7 @@ internal class PlayerStatisticsCards(
      * @param offset 內容上界扣掉捲動偏移的 Y 座標。
      * @param statistics 對局數據。
      */
-    fun renderStatistics(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatisticsDto) {
+    fun renderStatistics(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatisticsDto) {
         val totals = statistics.toDomain()
         renderHeadlines(context, layout, offset, totals)
         renderRanks(context, layout, offset, totals)
@@ -161,7 +161,7 @@ internal class PlayerStatisticsCards(
     }
 
     /** 繪製三個放大的數字與下方的名稱。 */
-    private fun renderHeadlines(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
+    private fun renderHeadlines(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
         drawing.card(context, layout.headline, offset)
         headlines(statistics).forEachIndexed { index, entry ->
             val bounds = layout.headline(index)
@@ -175,7 +175,7 @@ internal class PlayerStatisticsCards(
     }
 
     /** 繪製名次比例：每一列是名次、比例長條、場數與百分比。 */
-    private fun renderRanks(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
+    private fun renderRanks(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
         drawing.card(context, layout.ranks, offset)
         drawing.heading(context, layout.ranks, offset, Component.translatable(MinecraftStatisticsScreenKeys.RANKS))
         val ranks = 1..statistics.playerCount
@@ -204,7 +204,7 @@ internal class PlayerStatisticsCards(
     }
 
     /** 繪製最近名次的折線圖：第一名在最上方，最近一場在最右側。 */
-    private fun renderRecentRanks(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
+    private fun renderRecentRanks(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
         drawing.card(context, layout.recent, offset)
         drawing.heading(context, layout.recent, offset, Component.translatable(MinecraftStatisticsScreenKeys.RECENT_RANKS, statistics.recentRanks.size))
         val chart = layout.chart
@@ -237,7 +237,7 @@ internal class PlayerStatisticsCards(
     }
 
     /** 繪製詳細資訊：每一項名稱靠左、數值靠右。 */
-    private fun renderDetails(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, entries: List<Entry>) {
+    private fun renderDetails(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, entries: List<Entry>) {
         drawing.card(context, layout.details, offset)
         drawing.heading(context, layout.details, offset, Component.translatable(MinecraftStatisticsScreenKeys.DETAILS))
         entries.forEachIndexed { index, entry ->
@@ -254,17 +254,16 @@ internal class PlayerStatisticsCards(
     }
 
     /** 以指定倍率繪製文字，座標為放大後的左上角。 */
-    private fun renderScaled(context: GuiGraphics, text: Component, x: Int, y: Int, scale: Float, color: Int) {
-        val pose = context.pose()
-        pose.pushPose()
-        pose.translate(x.toFloat(), y.toFloat(), 0f)
-        pose.scale(scale, scale, 1f)
+    private fun renderScaled(context: GuiCanvas, text: Component, x: Int, y: Int, scale: Float, color: Int) {
+        context.pushPose()
+        context.translate(x.toFloat(), y.toFloat())
+        context.scale(scale, scale)
         context.drawString(font, text, 0, 0, color)
-        pose.popPose()
+        context.popPose()
     }
 
     /** 由左到右繪製一條線段。每一欄像素填滿到下一欄的高度，陡的線段也不會斷開。 */
-    private fun renderLine(context: GuiGraphics, fromX: Int, fromY: Int, toX: Int, toY: Int) {
+    private fun renderLine(context: GuiCanvas, fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val width = toX - fromX
         repeat(width) { step ->
             val y = fromY + (toY - fromY) * step / width

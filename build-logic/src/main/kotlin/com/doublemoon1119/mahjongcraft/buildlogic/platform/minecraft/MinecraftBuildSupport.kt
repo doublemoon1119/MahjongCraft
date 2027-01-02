@@ -8,9 +8,9 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.tasks.SourceSetContainer
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import java.io.File
 
@@ -31,7 +31,7 @@ internal fun isMinecraftDebugModule(projectName: String): Boolean = DEBUG_PROJEC
  * - 用於載入器模組納入版本 mod 模組等原始碼。那些模組的 JAR 使用 Mojang 名稱，各載入器要把它們與自己的程式一起轉成執行時
  *   的名稱。
  * - 提供原始碼的是 Minecraft 版本資料夾中的模組時（例如 `platform/minecraft/v1.20.1/mod`），跨版本共用的同名資料夾
- *   （[sharedVersionDirectory]）中相同位置的原始碼也一併納入。
+ *   （[sharedVersionDirectories]）中相同位置的原始碼也一併納入。
  * - 不存在的資料夾會被略過。
  *
  * @param projectPath 提供原始碼的專案路徑。
@@ -39,7 +39,7 @@ internal fun isMinecraftDebugModule(projectName: String): Boolean = DEBUG_PROJEC
  */
 fun Project.includeSourcesOf(projectPath: String, sourceDirectory: String = "src/main") {
     val provider = project(projectPath).projectDir
-    listOfNotNull(sharedVersionDirectory(provider), provider).map { it.resolve(sourceDirectory) }.forEach { directory ->
+    (sharedVersionDirectories(provider) + provider).map { it.resolve(sourceDirectory) }.forEach { directory ->
         addMainSources(directory)
     }
 }
@@ -55,7 +55,7 @@ fun Project.includeSourcesOf(projectPath: String, sourceDirectory: String = "src
  */
 fun Project.includeTestSourcesOf(projectPath: String, sourceDirectory: String) {
     val provider = project(projectPath).projectDir
-    listOfNotNull(sharedVersionDirectory(provider), provider).map { it.resolve(sourceDirectory) }.forEach { directory ->
+    (sharedVersionDirectories(provider) + provider).map { it.resolve(sourceDirectory) }.forEach { directory ->
         extensions.getByType<KotlinJvmProjectExtension>().sourceSets.named("test").configure {
             kotlin.srcDir(directory)
         }
@@ -70,7 +70,9 @@ fun Project.includeTestSourcesOf(projectPath: String, sourceDirectory: String) {
  * - 兩個版本 API 不同的部分，放在各版本自己的資料夾。
  */
 fun Project.includeSharedVersionSources() {
-    addSharedSources(checkNotNull(sharedVersionDirectory(projectDir)) { "$path is not in a Minecraft version folder" })
+    val shared = sharedVersionDirectories(projectDir)
+    check(shared.isNotEmpty()) { "$path is not in a Minecraft version folder or has no shared sources" }
+    shared.forEach(::addSharedSources)
 }
 
 /**
@@ -104,16 +106,23 @@ private fun Project.addSharedSources(shared: File) {
 }
 
 /**
- * Minecraft 版本資料夾中的模組對應的跨版本共用資料夾：`<平台>/v<版本>/<模組>` 對應 `<平台>/<模組>`，例如
- * `platform/minecraft/v1.20.1/mod` 對應 `platform/minecraft/mod`。
+ * Minecraft 版本資料夾中的模組要一起編譯的跨版本共用資料夾，以 `platform/minecraft/v1.20.1/mod` 為例：
+ *
+ * - `platform/minecraft/mod`：所有版本共用。
+ * - `platform/minecraft/mod-v1.20.1-v1.21.1`：只有名稱列出的版本共用。
  *
  * @param moduleDirectory 模組資料夾。
- * @return 共用資料夾。模組不在 Minecraft 版本資料夾中或沒有共用資料夾時為 null。
+ * @return 共用資料夾，所有版本共用的在前。模組不在 Minecraft 版本資料夾中或沒有共用資料夾時為空。
  */
-fun sharedVersionDirectory(moduleDirectory: File): File? {
-    val versionDirectory = moduleDirectory.parentFile ?: return null
-    if (!VERSION_DIRECTORY.matches(versionDirectory.name)) return null
-    return versionDirectory.parentFile?.resolve(moduleDirectory.name)?.takeIf(File::isDirectory)
+fun sharedVersionDirectories(moduleDirectory: File): List<File> {
+    val versionDirectory = moduleDirectory.parentFile ?: return emptyList()
+    if (!VERSION_DIRECTORY.matches(versionDirectory.name)) return emptyList()
+    val platformDirectory = versionDirectory.parentFile ?: return emptyList()
+    val limited = platformDirectory.listFiles(File::isDirectory).orEmpty().filter { directory ->
+        val versions = directory.name.removePrefix("${moduleDirectory.name}-").takeIf { it != directory.name }?.split('-').orEmpty()
+        versionDirectory.name in versions && versions.all(VERSION_DIRECTORY::matches)
+    }
+    return listOf(platformDirectory.resolve(moduleDirectory.name)).filter(File::isDirectory) + limited.sortedBy(File::getName)
 }
 
 /**

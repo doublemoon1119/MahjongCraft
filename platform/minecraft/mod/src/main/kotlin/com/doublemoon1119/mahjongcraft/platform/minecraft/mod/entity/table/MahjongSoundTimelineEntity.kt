@@ -76,7 +76,7 @@ class MahjongSoundTimelineEntity(
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
         readAnimationQueueFromNbt(nbt)
@@ -87,7 +87,7 @@ class MahjongSoundTimelineEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         writeAnimationQueueToNbt(nbt)

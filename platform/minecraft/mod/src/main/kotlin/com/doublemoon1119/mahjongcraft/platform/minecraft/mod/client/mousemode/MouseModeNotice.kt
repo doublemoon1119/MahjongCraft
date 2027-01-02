@@ -2,10 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -42,7 +41,7 @@ internal class MouseModeNotice(private val clock: RealTimeClientMonotonicClock) 
      * @param context 本幀繪製環境。
      * @param bottom 提示的下界。
      */
-    fun render(context: GuiGraphics, bottom: Int) {
+    fun render(context: GuiCanvas, bottom: Int) {
         val (text, since) = shown ?: return
         val opacity = opacityAt(clock.now() - since)
         if (opacity <= 0f) return clear()
@@ -52,16 +51,14 @@ internal class MouseModeNotice(private val clock: RealTimeClientMonotonicClock) 
         val height = lines.size * ROW_HEIGHT - ROW_GAP + PADDING * 2
         val left = (context.guiWidth() - width) / 2
         val top = (bottom - height).coerceAtLeast(MARGIN)
-        context.pose().pushPose()
-        context.pose().translate(0f, 0f, NOTICE_Z)
-        RenderSystem.enableBlend()
-        context.setColor(1f, 1f, 1f, opacity)
-        context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, left, top, left + width, top + height, BACKGROUND)
-        lines.forEachIndexed { index, line ->
-            context.drawString(font, line, (context.guiWidth() - font.width(line)) / 2, top + PADDING + index * ROW_HEIGHT, TEXT_COLOR)
+        context.layer(NOTICE_Z) {
+            context.tinted(opacity) {
+                context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, left, top, left + width, top + height, BACKGROUND)
+                lines.forEachIndexed { index, line ->
+                    context.drawString(font, line, (context.guiWidth() - font.width(line)) / 2, top + PADDING + index * ROW_HEIGHT, TEXT_COLOR)
+                }
+            }
         }
-        context.setColor(1f, 1f, 1f, 1f)
-        context.pose().popPose()
     }
 
     internal companion object {

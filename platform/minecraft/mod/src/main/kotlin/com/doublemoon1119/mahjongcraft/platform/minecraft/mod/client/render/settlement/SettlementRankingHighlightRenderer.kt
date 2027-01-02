@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator.PageIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -8,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownIndicator
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
 import kotlin.math.roundToInt
 
 /** 流局與胡牌結算共用的排名落定列高亮：底色、橫向掃光，以及名次數字由金色轉白的混色。 */
@@ -42,7 +42,7 @@ internal object SettlementRankingHighlightRenderer {
      * @param alpha 排名列透明度。
      * @param effect 落定效果的透明度與掃光進度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供高亮頂點緩衝。
+     * @param canvas 繪製環境。
      */
     fun render(
         panelHalfWidth: Float,
@@ -50,13 +50,13 @@ internal object SettlementRankingHighlightRenderer {
         alpha: Float,
         effect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (!effect.active) return
         val left = -panelHalfWidth + 5f
         val right = panelHalfWidth - 5f
         val bottom = y + 11f
-        renderQuad(left, right, y - 3f, bottom, alpha * effect.highlightAlpha, matrices, consumers)
+        renderQuad(left, right, y - 3f, bottom, alpha * effect.highlightAlpha, matrices, canvas)
         val sweepCenter = left + (right - left) * effect.sweepProgress
         renderQuad(
             left = maxOf(left, sweepCenter - SWEEP_HALF_WIDTH),
@@ -65,7 +65,7 @@ internal object SettlementRankingHighlightRenderer {
             bottom = bottom,
             alpha = alpha * effect.highlightAlpha * 1.6f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
     }
 
@@ -76,10 +76,10 @@ internal object SettlementRankingHighlightRenderer {
      * @param y 排名列頂部 Y 座標。
      * @param alpha 底色透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供底色頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun renderFocus(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        renderQuad(-panelHalfWidth + 5f, panelHalfWidth - 5f, y - 3f, y + 11f, alpha * FOCUS_ALPHA, matrices, consumers)
+    fun renderFocus(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        renderQuad(-panelHalfWidth + 5f, panelHalfWidth - 5f, y - 3f, y + 11f, alpha * FOCUS_ALPHA, matrices, canvas)
     }
 
     /**
@@ -89,10 +89,10 @@ internal object SettlementRankingHighlightRenderer {
      * @param y 分隔線的 Y 座標。
      * @param alpha 面板透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供分隔線頂點緩衝。
+     * @param canvas 繪製環境。
      * @param progress 出現的進度，0 為還沒出現、1 為完全展開，見 [dividerProgress]。
      */
-    fun renderDivider(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource, progress: Float = 1f) {
+    fun renderDivider(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas, progress: Float = 1f) {
         if (progress <= 0f) return
         val eased = 1f - (1f - progress.coerceIn(0f, 1f)).let { it * it }
         val halfLength = (panelHalfWidth - 8f) * eased
@@ -100,7 +100,7 @@ internal object SettlementRankingHighlightRenderer {
         val right = halfLength
         val top = y - DIVIDER_HALF_THICKNESS
         val bottom = y + DIVIDER_HALF_THICKNESS
-        renderSolid(left, right, top, bottom, DIVIDER_RGB, alpha * eased * DIVIDER_ALPHA, matrices, consumers)
+        renderSolid(left, right, top, bottom, DIVIDER_RGB, alpha * eased * DIVIDER_ALPHA, matrices, canvas)
     }
 
     /**
@@ -111,9 +111,9 @@ internal object SettlementRankingHighlightRenderer {
      * @param textTop 同一行文字的上緣，指示器與文字上下置中。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供指示器頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun renderIndicator(indicator: SettlementBreakdownIndicator, rightX: Float, textTop: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    fun renderIndicator(indicator: SettlementBreakdownIndicator, rightX: Float, textTop: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         PageIndicator.forEachRectangle(
             count = indicator.count,
             current = indicator.current,
@@ -121,7 +121,7 @@ internal object SettlementRankingHighlightRenderer {
             left = rightX - PageIndicator.width(indicator.count),
             top = WorldPanelRenderer.iconTopCenteredOnText(textTop, PageIndicator.DOT_SIZE),
         ) { left, right, top, bottom, rgb, opacity ->
-            renderSolid(left, right, top, bottom, rgb, alpha * opacity, matrices, consumers)
+            renderSolid(left, right, top, bottom, rgb, alpha * opacity, matrices, canvas)
         }
     }
 
@@ -165,7 +165,7 @@ internal object SettlementRankingHighlightRenderer {
      * @param rgb 顏色。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderSolid(
         left: Float,
@@ -175,19 +175,20 @@ internal object SettlementRankingHighlightRenderer {
         rgb: Int,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
         if (right <= left || bottom <= top || a <= 0) return
         val red = (rgb shr 16) and 0xFF
         val green = (rgb shr 8) and 0xFF
         val blue = rgb and 0xFF
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        buffer.addVertex(matrix, left, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, right, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, right, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, left, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            buffer.addVertex(matrix, left, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+            buffer.addVertex(matrix, right, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+            buffer.addVertex(matrix, right, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+            buffer.addVertex(matrix, left, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+        }
     }
 
     /**
@@ -199,7 +200,7 @@ internal object SettlementRankingHighlightRenderer {
      * @param bottom 矩形下緣。
      * @param alpha 矩形透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供高亮頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderQuad(
         left: Float,
@@ -208,15 +209,16 @@ internal object SettlementRankingHighlightRenderer {
         bottom: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (right <= left || alpha <= 0f) return
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        buffer.addVertex(matrix, left, top, HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
-        buffer.addVertex(matrix, right, top, HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, right, bottom, HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, left, bottom, HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+            buffer.addVertex(matrix, left, top, HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
+            buffer.addVertex(matrix, right, top, HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
+            buffer.addVertex(matrix, right, bottom, HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
+            buffer.addVertex(matrix, left, bottom, HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
+        }
     }
 }

@@ -90,6 +90,7 @@ changed requirement, updates the page in the same commit.
 | [Minecraft API](api/README.md) | The public API that extensions use to present a rule in Minecraft, shared across supported versions. |
 | [Cross-version common](common/README.md) | Minecraft-facing contracts, assets, configuration, layout, and presentation models shared across supported versions. |
 | [Shared Minecraft mod sources](mod/README.md) | Code, resources and tests that are the same for every supported Minecraft version; each version's mod module compiles them. |
+| [Shared mod sources for Minecraft 1.20.1 and 1.21.1](mod-v1.20.1-v1.21.1/README.md) | Adapter code that is the same for these two versions but not for every supported one; both mod modules compile it. |
 | [Minecraft 1.20.1 mod](v1.20.1/mod/README.md) | Minecraft 1.20.1 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
 | [Minecraft 1.21.1 mod](v1.21.1/mod/README.md) | Minecraft 1.21.1 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
 | [Shared Fabric sources](fabric/README.md) | Fabric runtime integration, rendering, commands and persistence that are the same for every supported Minecraft version; each version's Fabric module compiles them. |

@@ -35,7 +35,7 @@ internal object SettlementBackdropRenderer {
         val backdrop = MouseModeHook.settlementBackdrop() ?: return
         val halfHeight = (ScreenPanelFraming.screenHeight(backdrop.view.shot) / 2 * MARGIN).toFloat()
         val halfWidth = (halfHeight * backdrop.view.aspect).toFloat()
-        WorldPanelDeferral.drawBeforeCamera(backdrop.distance + BEHIND_PANELS) { matrices, consumers ->
+        WorldPanelDeferral.drawBeforeCamera(backdrop.distance + BEHIND_PANELS) { matrices, canvas ->
             WorldPanelRenderer.drawBackground(
                 left = -halfWidth,
                 top = -halfHeight,
@@ -44,7 +44,7 @@ internal object SettlementBackdropRenderer {
                 color = WorldPanelRenderer.withAlpha(0x000000, backdrop.opacity * MAXIMUM_ALPHA),
                 z = -ScreenPanelFraming.DEPTH.toFloat(),
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
         }
     }

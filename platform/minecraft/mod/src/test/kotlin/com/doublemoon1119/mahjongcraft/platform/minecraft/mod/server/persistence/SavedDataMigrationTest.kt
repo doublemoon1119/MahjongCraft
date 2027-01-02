@@ -21,6 +21,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
@@ -112,13 +118,13 @@ class SavedDataMigrationTest {
         val saved = savedWith(room).apply {
             editCharacters { characters -> JsonObject(characters + ("formatVersion" to JsonPrimitive(AiCharacterMetadataCodec.FORMAT_VERSION + 1))) }
         }
-        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+        val original = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
 
         val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry())
 
         assertIs<UnsupportedPersistenceSchemaVersionException>(restored.characterDataFailure)
         assertEquals(snapshot(room), restored.snapshot)
-        assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(original, restored.writeData(CompoundTag()).readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
     }
 
     /** 舊版身分索引先經過升級步驟再讀名稱。 */
@@ -136,7 +142,7 @@ class SavedDataMigrationTest {
         )
 
         assertEquals("Steve", MahjongPlayerIdentitySavedData.fromNbt(saved, migrations).nameOf(playerId))
-        assertEquals(1, saved.getInt(IDENTITY_VERSION_KEY))
+        assertEquals(1, saved.readInt(IDENTITY_VERSION_KEY))
     }
 
     /** 升級鏈中間缺一步的身分索引不讀取，當成空索引。 */
@@ -207,14 +213,14 @@ class SavedDataMigrationTest {
         val saved = savedWith(room).apply {
             editCharacters { characters -> JsonObject(characters + ("formatVersion" to JsonPrimitive(AiCharacterMetadataCodec.FORMAT_VERSION.toString()))) }
         }
-        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+        val original = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
 
         val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry())
 
         val failure = assertIs<MalformedPersistenceSchemaVersionException>(restored.characterDataFailure)
         assertEquals("AI character metadata", failure.formatName)
         assertEquals(snapshot(room), restored.snapshot)
-        assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(original, restored.writeData(CompoundTag()).readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
     }
 
     /** 角色區段第一步成功、第二步失敗時只隔離角色資料：失敗原因保留，牌局照常載入，角色區段原樣寫回。 */
@@ -223,7 +229,7 @@ class SavedDataMigrationTest {
         val saved = savedWith(room).apply {
             editCharacters { characters -> JsonObject(characters + ("formatVersion" to JsonPrimitive(1))) }
         }
-        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+        val original = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
         val trace = mutableListOf<Int>()
         val characterCodec = AiCharacterMetadataCodec(
             migrations = ConsecutiveMigrations(
@@ -241,7 +247,7 @@ class SavedDataMigrationTest {
         assertIs<StepFailure>(restored.characterDataFailure)
         assertEquals(listOf(1), trace)
         assertEquals(snapshot(room), restored.snapshot)
-        assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(original, restored.writeData(CompoundTag()).readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
     }
 
     /** 身分索引從第 1 版經過兩步升級，每一步只執行一次；已是目前版本時不執行任何一步。傳入的 NBT 都不被改動。 */
@@ -285,7 +291,7 @@ class SavedDataMigrationTest {
             currentVersion = 2,
             steps = mapOf(
                 pair = 1 to { nbt ->
-                    nbt.getList(IDENTITY_ENTRIES_KEY, Tag.TAG_COMPOUND.toInt()).getCompound(0).putString("Name", "Alex")
+                    nbt.readList(IDENTITY_ENTRIES_KEY, Tag.TAG_COMPOUND).compoundAt(0).putString("Name", "Alex")
                     throw StepFailure()
                 },
             ),
@@ -324,7 +330,7 @@ class SavedDataMigrationTest {
         val reloaded = MahjongAuthoritativeSavedData.fromNbt(written, codec, testCharacterRegistry())
 
         assertTrue(upgraded.isDirty)
-        assertEquals(MahjongAuthoritativeSavedData.FORMAT_VERSION, written.getInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION))
+        assertEquals(MahjongAuthoritativeSavedData.FORMAT_VERSION, written.readInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION))
         assertFalse(written.contains(OLD_STATE_KEY))
         assertEquals(snapshot(changed), reloaded.snapshot)
         assertNull(reloaded.characterDataFailure)
@@ -335,7 +341,7 @@ class SavedDataMigrationTest {
     @Test
     fun `set aside characters survive later match saves until they can be read`() {
         val saved = savedWith(roomWithAi)
-        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+        val original = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
         val failingCodec = AiCharacterMetadataCodec(
             migrations = ConsecutiveMigrations(
                 formatName = "AI character metadata",
@@ -358,7 +364,7 @@ class SavedDataMigrationTest {
         val written = setAside.writeData(CompoundTag())
         val readable = MahjongAuthoritativeSavedData.fromNbt(written, codec, testCharacterRegistry())
 
-        assertContentEquals(original, written.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(original, written.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
         assertEquals(snapshot(changed), readable.snapshot)
         assertEquals(mapOf(roomWithAi.id to mapOf(AI_ID to BuiltInAiCharacters.TILE_MASCOT_ID)), readable.characterSnapshot().characters?.selections)
     }
@@ -399,8 +405,8 @@ class SavedDataMigrationTest {
         assertSame(current, migrations.migrateNbt(current, IDENTITY_VERSION_KEY))
         val upgraded = migrations.migrateNbt(older, IDENTITY_VERSION_KEY)
 
-        assertEquals(2, upgraded.getInt(IDENTITY_VERSION_KEY))
-        assertEquals("new", upgraded.getString("name"))
+        assertEquals(2, upgraded.readInt(IDENTITY_VERSION_KEY))
+        assertEquals("new", upgraded.readString("name"))
         assertEquals(CompoundTag().apply { putInt(IDENTITY_VERSION_KEY, 1) }, older)
     }
 
@@ -431,7 +437,7 @@ class SavedDataMigrationTest {
                     JsonObject(if (version == null) characters - CHARACTER_VERSION_KEY else characters + (CHARACTER_VERSION_KEY to version))
                 }
             }
-            val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+            val original = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
 
             val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry(), MahjongAuthoritativeSavedData.builtInMigrations(), characterCodec)
 
@@ -439,7 +445,7 @@ class SavedDataMigrationTest {
             assertEquals("AI character metadata", failure.formatName, description)
             assertNull(restored.characterSnapshot().characters, description)
             assertEquals(snapshot(roomWithAi), restored.snapshot, description)
-            assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), description)
+            assertContentEquals(original, restored.writeData(CompoundTag()).readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), description)
         }
     }
 
@@ -578,7 +584,7 @@ class SavedDataMigrationTest {
      * @param edit 改寫權威狀態 JSON 的函式。
      */
     private fun CompoundTag.editState(edit: (JsonObject) -> JsonObject) {
-        val envelope = Json.parseToJsonElement(getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()).jsonObject
+        val envelope = Json.parseToJsonElement(readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()).jsonObject
         val edited = JsonObject(envelope + ("state" to edit(envelope.getValue("state").jsonObject)))
         putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, edited.toString().encodeToByteArray())
     }
@@ -651,8 +657,8 @@ class SavedDataMigrationTest {
      * @param edit 改寫角色區段 JSON 的函式。
      */
     private fun CompoundTag.editCharacters(edit: (JsonObject) -> JsonObject) {
-        check(contains(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY.toInt()))
-        val characters = Json.parseToJsonElement(getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS).decodeToString()).jsonObject
+        check(hasTag(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY))
+        val characters = Json.parseToJsonElement(readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS).decodeToString()).jsonObject
         putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, edit(characters).toString().encodeToByteArray())
     }
 

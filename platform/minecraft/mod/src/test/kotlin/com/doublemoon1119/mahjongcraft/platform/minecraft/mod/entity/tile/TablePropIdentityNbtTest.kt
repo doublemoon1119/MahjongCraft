@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,9 +15,9 @@ class TablePropIdentityNbtTest {
         val nbt = CompoundTag().apply { putString("ManagedTableId", "table-marker") }
         TablePropIdentityNbt.write(nbt, "example:token/first", "example:rule")
         assertEquals(TablePropIdentity("example:token/first", "example:rule"), TablePropIdentityNbt.read(nbt))
-        assertEquals("example:token/first", nbt.getString("TablePropPlacementId"))
-        assertEquals("example:rule", nbt.getString("TablePropRuleModuleId"))
-        assertEquals("table-marker", nbt.getString("ManagedTableId"))
+        assertEquals("example:token/first", nbt.readString("TablePropPlacementId"))
+        assertEquals("example:rule", nbt.readString("TablePropRuleModuleId"))
+        assertEquals("table-marker", nbt.readString("ManagedTableId"))
     }
 
     /** 缺少一個欄位、型別錯誤或識別碼不完整時不建立半套身分。 */
@@ -42,7 +43,7 @@ class TablePropIdentityNbtTest {
             assertNull(TablePropIdentityNbt.read(nbt))
             assertFalse(nbt.contains("TablePropPlacementId"))
             assertFalse(nbt.contains("TablePropRuleModuleId"))
-            assertEquals("value", nbt.getString("OtherField"))
+            assertEquals("value", nbt.readString("OtherField"))
         }
     }
 }

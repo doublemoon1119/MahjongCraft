@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.drawAdvancementFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapDescription
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.drawAdvancementFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.decodeItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.decodeText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.core.HolderLookup
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
@@ -35,7 +35,7 @@ internal class StatisticsBadges(private val font: Font, private val registries: 
      * @param pointerX 游標水平座標。
      * @param pointerY 游標垂直座標。
      */
-    fun render(context: GuiGraphics, row: StatisticsBadgeRow, offset: Int, state: PlayerStatisticsState, pointerX: Int, pointerY: Int) {
+    fun render(context: GuiCanvas, row: StatisticsBadgeRow, offset: Int, state: PlayerStatisticsState, pointerX: Int, pointerY: Int) {
         state.badges.take(row.shownCount).forEachIndexed { index, badge ->
             val bounds = row.badge(index)
             drawAdvancementFrame(context, badge.kind, bounds.x, offset + bounds.y)
@@ -97,16 +97,15 @@ internal class StatisticsBadges(private val font: Font, private val registries: 
     private fun hint(key: String): Component = Component.translatable(key).withStyle(ChatFormatting.YELLOW)
 
     /** 在徽章右上角畫紅色圖釘，蓋在圖示物品上。 */
-    private fun renderPin(context: GuiGraphics, right: Int, top: Int) {
+    private fun renderPin(context: GuiCanvas, right: Int, top: Int) {
         val left = right - PIN_ROWS.maxOf { it.length }
-        context.pose().pushPose()
-        context.pose().translate(0f, 0f, PIN_Z)
-        PIN_ROWS.forEachIndexed { row, pixels ->
-            pixels.forEachIndexed { column, pixel ->
-                PIN_COLORS[pixel]?.let { color -> context.fill(left + column, top + row, left + column + 1, top + row + 1, color) }
+        context.layer(PIN_Z) {
+            PIN_ROWS.forEachIndexed { row, pixels ->
+                pixels.forEachIndexed { column, pixel ->
+                    PIN_COLORS[pixel]?.let { color -> context.fill(left + column, top + row, left + column + 1, top + row + 1, color) }
+                }
             }
         }
-        context.pose().popPose()
     }
 
     /** 還原徽章的文字與圖示。 */

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardStyle
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toH
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -43,7 +43,7 @@ internal class HistoryCardRowRenderer(
      * @return 游標指著這一列時的提示。沒有時為 null。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         row: HistoryCardRow,
         left: Int,
         y: Int,
@@ -94,7 +94,7 @@ internal class HistoryCardRowRenderer(
      * @param mouseY 游標垂直座標。
      * @return 游標指著這張牌時的提示。沒有時為 null。
      */
-    private fun tile(context: GuiGraphics, tile: TileFaceViewDto, x: Int, y: Int, hovered: Boolean, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun tile(context: GuiCanvas, tile: TileFaceViewDto, x: Int, y: Int, hovered: Boolean, mouseX: Int, mouseY: Int): List<Component>? {
         val asset = tile.toHistoryAssetKey(registry = tileAssetRegistry, registries = session.networkRegistries)
         tileFaceRenderer.renderGui(context, asset, x, y, HistoryCardStyle.TILE_WIDTH, HistoryCardStyle.TILE_HEIGHT, appearance = session.tileAppearance())
         val over = hovered && mouseX >= x && mouseX < x + HistoryCardStyle.TILE_WIDTH && mouseY >= y && mouseY < y + HistoryCardStyle.TILE_HEIGHT

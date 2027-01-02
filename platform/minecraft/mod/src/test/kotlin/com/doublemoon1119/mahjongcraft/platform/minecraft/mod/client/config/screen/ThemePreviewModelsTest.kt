@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.FakeResourcePackSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,7 +109,7 @@ class ThemePreviewModelsTest {
      *
      * @param files 主題提供的檔案，以及提供它的資源包與內容。
      */
-    private fun choose(vararg files: Pair<ResourceLocation, Pair<String, String>>) {
+    private fun choose(vararg files: Pair<Identifier, Pair<String, String>>) {
         packs.resources = fakeResources(current + files)
         models.choose(themeId = "bamboo", activeId = "wood")
     }
@@ -117,15 +117,15 @@ class ThemePreviewModelsTest {
     /** 不建立圖片，只記錄要求。 */
     private class FakeTextures : PreviewModelTextures {
         /** 尚未釋放、畫在模型上的圖片與提供它的資源包。 */
-        val held = mutableMapOf<ResourceLocation, String>()
+        val held = mutableMapOf<Identifier, String>()
 
         /** 尚未釋放、直接畫出的圖片與提供它的資源包。 */
-        val heldImages = mutableMapOf<ResourceLocation, String>()
+        val heldImages = mutableMapOf<Identifier, String>()
 
         /** 依序加入過的圖片。 */
-        val added = mutableListOf<ResourceLocation>()
+        val added = mutableListOf<Identifier>()
 
-        override fun add(modelImages: Map<ResourceLocation, Resource>, images: Map<ResourceLocation, Resource>) {
+        override fun add(modelImages: Map<Identifier, Resource>, images: Map<Identifier, Resource>) {
             modelImages.forEach { (file, resource) -> held[file] = resource.sourcePackId() }
             images.forEach { (file, resource) -> heldImages[file] = resource.sourcePackId() }
             added += modelImages.keys + images.keys

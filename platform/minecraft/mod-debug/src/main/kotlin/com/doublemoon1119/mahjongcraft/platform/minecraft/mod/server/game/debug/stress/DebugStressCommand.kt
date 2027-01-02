@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDeb
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.parseDebugOptions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.STRESS_MAX_TABLES
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
@@ -22,7 +23,6 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -67,7 +67,7 @@ class DebugStressCommand(
         options: StressRunOptions,
     ): Int {
         val source = context.source
-        val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ARGUMENT).toString()
+        val scenarioId = IdentifierArgument.getId(context, SCENARIO_ARGUMENT).toString()
         scope.launch(dispatchers.main) {
             val result = controller.start(source.server, scenarioId, mode, options, source.player?.uuid?.toKotlinUuid())
             when (result) {
@@ -160,7 +160,7 @@ class DebugStressCommand(
             .then(literal(CLEAR_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.clear(context) } })
 
         /** 情境引數，提供所有情境的 tab 補全。 */
-        private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
+        private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, IdentifierArgument.id())
             .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenarios.all.map { it.identifier }, builder) }
 
         /**

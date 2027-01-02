@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.AccidentalClickGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.DoubleClickDetector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
@@ -80,14 +81,12 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -248,7 +247,7 @@ class MouseModeController(
      * @return 能畫成半透明時為 true。
      */
     private fun fades(entity: Entity): Boolean = entity is MahjongBotEntity ||
-        BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).namespace == ResourceLocation.DEFAULT_NAMESPACE &&
+        BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).namespace == Identifier.DEFAULT_NAMESPACE &&
         Minecraft.getInstance().entityRenderDispatcher.getRenderer(entity) is LivingEntityRenderer<*, *>
 
     /** 這一幀世界中的面板要在游標旁顯示的文字。沒有時為 null。 */
@@ -376,7 +375,7 @@ class MouseModeController(
             mapping = KeyMapping(
                 MinecraftMouseModeKeys.TOGGLE_KEY,
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_APOSTROPHE,
+                InputConstants.KEY_APOSTROPHE,
                 MinecraftClientConfigScreenKeys.KEY_CATEGORY,
             ),
         )

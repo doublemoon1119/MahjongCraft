@@ -17,8 +17,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.setMenuBackgroundBlur
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
+import com.mojang.blaze3d.platform.InputConstants
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 
 /**
  * 從正式的入口逐一打開本 mod 的獨立畫面。
@@ -73,8 +73,8 @@ internal object AutotestScreensStep : AutotestStep {
                 screenshot("hud-layout-editor-scenario-list")
             }
             val screen = checkNotNull(client.screen)
-            screen.keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0)
-            screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+            screen.keyPressed(InputConstants.KEY_DOWN, 0, 0)
+            screen.keyPressed(InputConstants.KEY_RETURN, 0, 0)
             val switched = waitUntil { screenButtons().any { it.message.usesKey(next.first) } }
             if (!check("The HUD layout scenario switches to ${next.second}", switched)) return false
             waitTicks(SCREEN_SETTLE_TICKS)
@@ -141,17 +141,17 @@ internal object AutotestScreensStep : AutotestStep {
         pressButton(MinecraftGuideScreenKeys.TAB_SETUP)
         val screen = checkNotNull(client.screen)
         val (x, y, before) = guide.automationRevealRotatableScene() ?: return check("The guide shows a rotatable scene", false)
-        if (!check("Pressing the guide scene starts a drag", screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT))) return false
+        if (!check("Pressing the guide scene starts a drag", screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT))) return false
         screen.init(client, screen.width, screen.height)
-        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
         val dragged = guide.automationSceneYaw()
-        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_LEFT)
         if (!check("A guide scene rotation ends when the guide is rebuilt", dragged == before, "yaw $before -> $dragged")) return false
         val (againX, againY, start) = guide.automationRevealRotatableScene() ?: return check("The guide shows a rotatable scene again", false)
-        screen.mouseClicked(againX, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseDragged(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        screen.mouseClicked(againX, againY, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(againX + SCENE_DRAG_PIXELS, againY, InputConstants.MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
         val rotated = guide.automationSceneYaw()
-        screen.mouseReleased(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(againX + SCENE_DRAG_PIXELS, againY, InputConstants.MOUSE_BUTTON_LEFT)
         if (!check("A new press on a guide scene rotates it", rotated != null && rotated != start, "yaw $start -> $rotated")) return false
         pressButton(MinecraftGuideScreenKeys.TAB_PLAY)
         if (!check("The guide shows the table in play", guide.automationRevealRotatableScene() != null)) return false

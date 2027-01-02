@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -69,7 +69,7 @@ internal fun decisionTimerWidth(renderer: Font, parts: List<DecisionTimerPart>, 
  * @param centerX 縮放後文字的水平中心。
  * @param scale 文字縮放倍率。
  */
-internal fun GuiGraphics.drawDecisionTimer(
+internal fun GuiCanvas.drawDecisionTimer(
     renderer: Font,
     parts: List<DecisionTimerPart>,
     y: Int,
@@ -78,10 +78,10 @@ internal fun GuiGraphics.drawDecisionTimer(
 ) {
     if (parts.isEmpty()) return
     val width = parts.sumOf { renderer.width(it.text) }
-    pose().pushPose()
-    pose().scale(scale, scale, 1f)
+    pushPose()
+    scale(scale, scale)
     drawDecisionTimerParts(renderer, parts, x = (centerX / scale - width / 2f).toInt(), y = (y / scale).toInt(), shadow = true)
-    pose().popPose()
+    popPose()
 }
 
 /**
@@ -93,7 +93,7 @@ internal fun GuiGraphics.drawDecisionTimer(
  * @param y 文字的上緣座標。
  * @param shadow 是否畫出文字陰影。
  */
-internal fun GuiGraphics.drawDecisionTimerParts(renderer: Font, parts: List<DecisionTimerPart>, x: Int, y: Int, shadow: Boolean) {
+internal fun GuiCanvas.drawDecisionTimerParts(renderer: Font, parts: List<DecisionTimerPart>, x: Int, y: Int, shadow: Boolean) {
     var left = x
     parts.forEach { part ->
         drawString(renderer, part.text, left, y, part.color, shadow)

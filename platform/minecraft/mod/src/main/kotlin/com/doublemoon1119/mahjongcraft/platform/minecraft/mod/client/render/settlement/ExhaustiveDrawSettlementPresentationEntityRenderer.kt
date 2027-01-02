@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -26,16 +28,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.exhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.culling.Frustum
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
-import net.minecraft.world.inventory.InventoryMenu
 import kotlin.uuid.Uuid as KotlinUuid
 
 /**
@@ -61,7 +57,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     private val tileAppearanceResolver: ClientTileAppearanceResolver,
     private val indicatorTexts: PublicPlayerIndicatorTextResolver,
     private val continueClicks: SettlementContinueClicks,
-) : EntityRenderer<ExhaustiveDrawSettlementPresentationEntity>(context) {
+) : CanvasEntityRenderer<ExhaustiveDrawSettlementPresentationEntity>(context) {
     private val logger = mahjongCraftLogger(ExhaustiveDrawSettlementPresentationEntityRenderer::class)
 
     private val textRenderer = context.font
@@ -83,12 +79,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     override fun shouldRender(entity: ExhaustiveDrawSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
         super.shouldRender(entity, frustum, x, y, z)
 
-    override fun render(
+    override fun draw(
         entity: ExhaustiveDrawSettlementPresentationEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (!entity.displayConfirmed || SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
@@ -96,7 +92,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         if (!configStore.current.presentationVisibility.drawSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         if (elapsed !in 0.0..duration) return
@@ -166,15 +161,15 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             continuePrompt = { onPlayer -> continueClicks.update(entity, elapsed, onPlayer) },
         )
 
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             if (panelAlpha <= 0f) return@draw
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             panelMatrices.translate(0f, -raise, 0f)
-            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, placement.screenShare, panelMatrices, panelConsumers)
-            renderTitle(entity, panelAlpha, panelMatrices, panelConsumers)
+            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, placement.screenShare, panelMatrices, panelCanvas)
+            renderTitle(entity, panelAlpha, panelMatrices, panelCanvas)
             informationPlayers.forEachIndexed { index, player ->
                 val rowProgress = informationRowRevealProgress(elapsed, index)
                 val rowAlpha = informationAlpha * rowProgress
@@ -186,13 +181,13 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                         y = FIRST_ROW_Y + index * INFORMATION_ROW_HEIGHT - (1f - rowProgress) * INFORMATION_ROW_REVEAL_OFFSET,
                         alpha = rowAlpha,
                         matrices = panelMatrices,
-                        vertexConsumers = panelConsumers,
+                        canvas = panelCanvas,
                         appearance = appearance,
                     )
                 }
             }
-            rankingPage.render(frame, rankingAlpha, panelMatrices, panelConsumers)
-            rankingPage.renderHint(frame, panelAlpha, panelMatrices, panelConsumers)
+            rankingPage.render(frame, rankingAlpha, panelMatrices, panelCanvas)
+            rankingPage.renderHint(frame, panelAlpha, panelMatrices, panelCanvas)
             panelMatrices.popPose()
         }
     }
@@ -205,7 +200,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alpha 背景透明度基準。
      * @param screenShare 面板固定在畫面上的程度。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      */
     private fun renderPanel(
         panelHalfWidth: Float,
@@ -213,7 +208,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         alpha: Float,
         screenShare: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         SettlementPanelBackground.draw(
             left = -panelHalfWidth,
@@ -225,7 +220,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             screenShare = screenShare,
             z = PANEL_Z,
             matrices = matrices,
-            consumers = vertexConsumers,
+            canvas = canvas,
         )
     }
 
@@ -235,14 +230,14 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param entity 流局結算舞台。
      * @param alpha 文字透明度。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      */
-    private fun renderTitle(entity: ExhaustiveDrawSettlementPresentationEntity, alpha: Float, matrices: PoseStack, vertexConsumers: MultiBufferSource) {
+    private fun renderTitle(entity: ExhaustiveDrawSettlementPresentationEntity, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         matrices.pushPose()
         matrices.translate(0f, TITLE_Y, 0f)
         matrices.scale(TITLE_SCALE, TITLE_SCALE, 1f)
         val title = if (entity.afterWins) Component.translatable(MinecraftMessageKeys.ROUND_ENDED_TITLE) else reasonText(entity.reasonId)
-        drawText(title.copy().withStyle(ChatFormatting.GOLD), 0f, 0f, Alignment.CENTER, withAlpha(0xFFD37A, alpha), matrices, vertexConsumers)
+        drawText(title.copy().withStyle(ChatFormatting.GOLD), 0f, 0f, Alignment.CENTER, withAlpha(0xFFD37A, alpha), matrices, canvas)
         matrices.popPose()
     }
 
@@ -255,7 +250,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param y 此列垂直位置。
      * @param alpha 此列透明度。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun drawInformationRow(
@@ -265,10 +260,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         y: Float,
         alpha: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
-        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(y, FACE_SIZE), alpha, matrices, vertexConsumers)
+        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(y, FACE_SIZE), alpha, matrices, canvas)
         drawText(
             text = Component.literal(fitPlayerName(resolvePlayerName(player))),
             anchorX = layout.nameLeftX,
@@ -276,10 +271,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             alignment = Alignment.LEFT,
             color = withAlpha(0xFFFFFF, alpha),
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
         )
         settlementStatusText(reasonId, player)?.let { status ->
-            drawText(status, layout.statusLeftX, y, Alignment.LEFT, withAlpha(0xFFE08A, alpha), matrices, vertexConsumers)
+            drawText(status, layout.statusLeftX, y, Alignment.LEFT, withAlpha(0xFFE08A, alpha), matrices, canvas)
         }
         var tileCenterX = layout.waitingTilesLeftX + WAIT_TILE_WIDTH / 2f
         player.waitingTileAssetKeys.forEach { assetKey ->
@@ -291,7 +286,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 height = WAIT_TILE_HEIGHT,
                 alpha = alpha,
                 matrices = matrices,
-                vertexConsumers = vertexConsumers,
+                canvas = canvas,
                 appearance = appearance,
             )
             tileCenterX += WAIT_TILE_WIDTH + WAIT_TILE_GAP
@@ -306,7 +301,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param y 頭像上界。
      * @param alpha 頭像透明度。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      */
     private fun renderPortrait(
         player: ExhaustiveDrawSettlementPlayerSnapshot,
@@ -314,7 +309,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         y: Float,
         alpha: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) = portraitRenderer.render(
         playerId = parseCanonicalUuid(player.playerId),
         isAi = player.isAi,
@@ -324,7 +319,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         alpha = alpha,
         z = FACE_Z,
         matrices = matrices,
-        consumers = vertexConsumers,
+        canvas = canvas,
     )
 
     /**
@@ -338,7 +333,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param height 牌面高度。
      * @param alpha 牌面透明度。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      * @param appearance 規則的牌組外觀，決定牌體與未知牌面材質。
      */
     private fun renderTileFace(
@@ -349,10 +344,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         height: Float,
         alpha: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
-        tileFaceRenderer.renderWorldPanel(assetKey, centerX, centerY, width, height, alpha, TILE_FACE_Z, matrices, vertexConsumers, appearance)
+        tileFaceRenderer.renderWorldPanel(assetKey, centerX, centerY, width, height, alpha, TILE_FACE_Z, matrices, canvas, appearance)
     }
 
     /**
@@ -364,7 +359,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param alignment 文字相對錨點的對齊方式。
      * @param color 含透明度的文字顏色。
      * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
+     * @param canvas 繪製環境。
      */
     private fun drawText(
         text: Component,
@@ -373,7 +368,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         alignment: Alignment,
         color: Int,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val width = textRenderer.width(text).toFloat()
         val x = when (alignment) {
@@ -381,7 +376,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             Alignment.CENTER -> anchorX - width / 2f
             Alignment.RIGHT -> anchorX - width
         }
-        textRenderer.drawInBatch(text, x, y, color, false, matrices.last().pose(), vertexConsumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+        canvas.text(text, x, y, color, matrices)
     }
 
     /**
@@ -487,9 +482,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @return 合成後的 ARGB 顏色。
      */
     private fun withAlpha(rgb: Int, alpha: Float): Int = WorldPanelRenderer.withAlpha(rgb, alpha)
-
-    /** 繪製不使用單一材質。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: ExhaustiveDrawSettlementPresentationEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     /** 文字相對水平錨點的對齊方式。 */
     private enum class Alignment {

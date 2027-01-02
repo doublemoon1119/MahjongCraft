@@ -1,20 +1,21 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.draggedHudRatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import kotlin.math.roundToInt
 
 /**
@@ -148,7 +149,7 @@ internal class MouseModeLayoutEditor(
      * @param awaitsPlayer 是否正在等玩家打牌或選擇。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         mouseX: Int,
         mouseY: Int,
         delta: Float,
@@ -156,23 +157,22 @@ internal class MouseModeLayoutEditor(
         awaitsPlayer: Boolean,
     ) {
         areas.forEach { (element, area) -> if (element !in drawn) examples.render(context, element, area) }
-        context.pose().pushPose()
-        context.pose().translate(0.0, 0.0, OUTLINE_Z)
-        val pointed = drag?.element ?: elementAt(mouseX.toDouble(), mouseY.toDouble())
-        outlines.forEach { (element, area) ->
-            context.renderOutline(area.left(), area.top(), area.width(), area.height(), if (element == pointed) POINTED_COLOR else OUTLINE_COLOR)
+        context.layer(OUTLINE_Z) {
+            val pointed = drag?.element ?: elementAt(mouseX.toDouble(), mouseY.toDouble())
+            outlines.forEach { (element, area) ->
+                context.renderOutline(area.left(), area.top(), area.width(), area.height(), if (element == pointed) POINTED_COLOR else OUTLINE_COLOR)
+            }
+            pointed?.let { element -> outlines[element]?.let { drawName(context, Component.translatable(element.translationKey), it) } }
+            controls.forEach { it.render(context, mouseX, mouseY, delta) }
+            if (awaitsPlayer) {
+                val text = Component.translatable(MinecraftMouseModeKeys.LAYOUT_YOUR_TURN)
+                drawPlate(context, text, (screenWidth - plateWidth(text)) / 2, MARGIN + BUTTON_HEIGHT + BUTTON_GAP, POINTED_COLOR)
+            }
         }
-        pointed?.let { element -> outlines[element]?.let { drawName(context, Component.translatable(element.translationKey), it) } }
-        controls.forEach { it.render(context, mouseX, mouseY, delta) }
-        if (awaitsPlayer) {
-            val text = Component.translatable(MinecraftMouseModeKeys.LAYOUT_YOUR_TURN)
-            drawPlate(context, text, (screenWidth - plateWidth(text)) / 2, MARGIN + BUTTON_HEIGHT + BUTTON_GAP, POINTED_COLOR)
-        }
-        context.pose().popPose()
     }
 
     /** 在 HUD 上方標示名稱。上方放不下時改到下方。 */
-    private fun drawName(context: GuiGraphics, name: Component, area: ScreenRectangle) {
+    private fun drawName(context: GuiCanvas, name: Component, area: ScreenRectangle) {
         val width = plateWidth(name)
         val left = (area.left() + (area.width() - width) / 2).coerceIn(0, (screenWidth - width).coerceAtLeast(0))
         val above = area.top() - PLATE_HEIGHT - 1
@@ -183,7 +183,7 @@ internal class MouseModeLayoutEditor(
     private fun plateWidth(text: Component): Int = font.width(text) + PLATE_PADDING * 2
 
     /** 畫出有深色底框的一行文字。 */
-    private fun drawPlate(context: GuiGraphics, text: Component, left: Int, top: Int, color: Int) {
+    private fun drawPlate(context: GuiCanvas, text: Component, left: Int, top: Int, color: Int) {
         context.fill(left, top, left + plateWidth(text), top + PLATE_HEIGHT, PLATE_COLOR)
         context.drawString(font, text, left + PLATE_PADDING, top + PLATE_PADDING, color)
     }
@@ -202,7 +202,7 @@ internal class MouseModeLayoutEditor(
      * @param button 滑鼠按鈕。
      */
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return
         val pressed = controls.firstOrNull { it.x <= mouseX && mouseX < it.x + it.width && it.y <= mouseY && mouseY < it.y + it.height }
         if (pressed != null) {
             pressed.mouseClicked(mouseX, mouseY, button)
@@ -283,7 +283,7 @@ internal class MouseModeLayoutEditor(
         const val PLATE_HEIGHT: Int = 12
 
         /** 外框、名稱與按鈕畫在範例與倒數等內容上面。 */
-        const val OUTLINE_Z: Double = 300.0
+        const val OUTLINE_Z: Float = 300f
 
         /** 外框的顏色。 */
         const val OUTLINE_COLOR: Int = 0xFF8796A3.toInt()

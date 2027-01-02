@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
-import net.minecraft.resources.ResourceLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
 
@@ -27,10 +27,10 @@ internal class ThemePreviewModels(
     private var isActive = true
 
     /** 已經處理過、畫在模型上的圖片檔案。 */
-    private val preparedModelImages = mutableSetOf<ResourceLocation>()
+    private val preparedModelImages = mutableSetOf<Identifier>()
 
     /** 已經處理過、直接畫出的圖片檔案。 */
-    private val preparedImages = mutableSetOf<ResourceLocation>()
+    private val preparedImages = mutableSetOf<Identifier>()
 
     /**
      * 改變所選的主題，並釋放之前的圖片。
@@ -89,7 +89,7 @@ internal class ThemePreviewModels(
      * @param chosen 選用主題後的資源。
      * @return 圖片檔案與新的內容。
      */
-    private fun changedImages(files: Collection<ResourceLocation>, now: ResourceProvider, chosen: ResourceProvider): Map<ResourceLocation, Resource> = buildMap {
+    private fun changedImages(files: Collection<Identifier>, now: ResourceProvider, chosen: ResourceProvider): Map<Identifier, Resource> = buildMap {
         files.forEach { file ->
             val image = chosen.getResource(file).orElse(null) ?: return@forEach
             if (image.sourcePackId() != now.getResource(file).orElse(null)?.sourcePackId()) put(file, image)

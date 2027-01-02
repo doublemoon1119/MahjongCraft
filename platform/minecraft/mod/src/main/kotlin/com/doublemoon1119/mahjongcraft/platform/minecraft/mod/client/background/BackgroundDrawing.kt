@@ -2,12 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundSlicer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.embedded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.renderer.MultiBufferSource
 import kotlin.math.roundToInt
 
 /** 以一般狀態的底圖代替其他狀態時，疊在底圖上的淡白色。 */
@@ -24,7 +25,7 @@ private const val SUBSTITUTED_HIGHLIGHT_ALPHA = 0x20
  * @param color 沒有底圖時的 ARGB 顏色，已包含 [opacity]。
  * @param opacity 底圖的不透明度，0 到 1。
  */
-internal fun GuiGraphics.fillBackground(
+internal fun GuiCanvas.fillBackground(
     background: InterfaceBackground,
     left: Int,
     top: Int,
@@ -48,7 +49,7 @@ internal fun GuiGraphics.fillBackground(
  * @param highlightsSubstitute 以一般狀態的底圖代替時是否疊上淡白色。
  * @return 有底圖時為 true。為 false 時沒有畫任何東西，呼叫端以自己的顏色繪製。
  */
-internal fun GuiGraphics.drawBackgroundImage(
+internal fun GuiCanvas.drawBackgroundImage(
     background: InterfaceBackground,
     left: Int,
     top: Int,
@@ -58,18 +59,19 @@ internal fun GuiGraphics.drawBackgroundImage(
     highlightsSubstitute: Boolean = true,
 ): Boolean {
     val selected = InterfaceBackgroundImages.select(background) ?: return false
-    selected.image.draw(
-        left = left.toFloat(),
-        top = top.toFloat(),
-        right = right.toFloat(),
-        bottom = bottom.toFloat(),
-        z = 0f,
-        opacity = opacity,
-        writesDepth = true,
-        matrices = pose(),
-        consumers = bufferSource(),
-    )
-    flush()
+    embedded { matrices, canvas ->
+        selected.image.draw(
+            left = left.toFloat(),
+            top = top.toFloat(),
+            right = right.toFloat(),
+            bottom = bottom.toFloat(),
+            z = 0f,
+            opacity = opacity,
+            writesDepth = true,
+            matrices = matrices,
+            canvas = canvas,
+        )
+    }
     if (selected.substituted && highlightsSubstitute) fill(left, top, right, bottom, ((SUBSTITUTED_HIGHLIGHT_ALPHA * opacity).roundToInt() shl 24) or 0xFFFFFF)
     return true
 }
@@ -85,7 +87,7 @@ internal fun GuiGraphics.drawBackgroundImage(
  * @param opacity 不透明度，0 到 1。
  * @param writesDepth 是否寫入深度，見 [BackgroundRenderType.get]。
  * @param matrices 目前的座標轉換。
- * @param consumers 接收頂點的繪製緩衝來源。
+ * @param canvas 繪製環境。
  */
 internal fun BackgroundImage.draw(
     left: Float,
@@ -96,16 +98,17 @@ internal fun BackgroundImage.draw(
     opacity: Float,
     writesDepth: Boolean,
     matrices: PoseStack,
-    consumers: MultiBufferSource,
+    canvas: WorldCanvas,
 ) {
     val alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
     if (alpha == 0) return
-    val matrix = matrices.last().pose()
-    val buffer = consumers.getBuffer(BackgroundRenderType.get(texture, alpha, writesDepth))
-    BackgroundSlicer.slice(scaling, right - left, bottom - top).forEach { (x, y) ->
-        buffer.addVertex(matrix, left + x.start, top + y.end, z).setUv(x.textureStart, y.textureEnd).finishVertex()
-        buffer.addVertex(matrix, left + x.end, top + y.end, z).setUv(x.textureEnd, y.textureEnd).finishVertex()
-        buffer.addVertex(matrix, left + x.end, top + y.start, z).setUv(x.textureEnd, y.textureStart).finishVertex()
-        buffer.addVertex(matrix, left + x.start, top + y.start, z).setUv(x.textureStart, y.textureStart).finishVertex()
+    canvas.geometry(matrices, BackgroundRenderType.get(texture, alpha, writesDepth)) { pose, buffer ->
+        val matrix = pose.pose()
+        BackgroundSlicer.slice(scaling, right - left, bottom - top).forEach { (x, y) ->
+            buffer.addVertex(matrix, left + x.start, top + y.end, z).setUv(x.textureStart, y.textureEnd).finishVertex()
+            buffer.addVertex(matrix, left + x.end, top + y.end, z).setUv(x.textureEnd, y.textureEnd).finishVertex()
+            buffer.addVertex(matrix, left + x.end, top + y.start, z).setUv(x.textureEnd, y.textureStart).finishVertex()
+            buffer.addVertex(matrix, left + x.start, top + y.start, z).setUv(x.textureStart, y.textureStart).finishVertex()
+        }
     }
 }

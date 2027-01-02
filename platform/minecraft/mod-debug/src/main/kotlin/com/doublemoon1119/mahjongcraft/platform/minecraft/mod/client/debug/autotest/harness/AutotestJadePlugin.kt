@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.block.Block
 import snownee.jade.api.BlockAccessor
@@ -29,7 +29,7 @@ class AutotestJadePlugin : IWailaPlugin {
 
     /** 記錄方塊的提示框。 */
     private object BlockRecorder : IBlockComponentProvider {
-        override fun getUid(): ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "autotest_block")
+        override fun getUid(): Identifier = resourceId(MinecraftModMetadata.MOD_ID, "autotest_block")
         override fun isRequired(): Boolean = true
         override fun getDefaultPriority(): Int = LAST
         override fun appendTooltip(tooltip: ITooltip, accessor: BlockAccessor, config: IPluginConfig) = AutotestJadeTooltip.record(target = accessor.position, text = tooltip.message)
@@ -37,7 +37,7 @@ class AutotestJadePlugin : IWailaPlugin {
 
     /** 記錄實體的提示框。 */
     private object EntityRecorder : IEntityComponentProvider {
-        override fun getUid(): ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "autotest_entity")
+        override fun getUid(): Identifier = resourceId(MinecraftModMetadata.MOD_ID, "autotest_entity")
         override fun isRequired(): Boolean = true
         override fun getDefaultPriority(): Int = LAST
         override fun appendTooltip(tooltip: ITooltip, accessor: EntityAccessor, config: IPluginConfig) = AutotestJadeTooltip.record(target = accessor.entity, text = tooltip.message)

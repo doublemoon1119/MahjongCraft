@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.DiceRollPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
@@ -101,7 +101,7 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param mouseY 游標垂直位置。
      * @return 游標指著的部分。沒有指著 [Part] 之一時為 null。
      */
-    fun render(context: GuiGraphics, scenes: GuideSceneRenderer, area: ScreenRectangle, mouseX: Int = OUTSIDE, mouseY: Int = OUTSIDE): Hover? {
+    fun render(context: GuiCanvas, scenes: GuideSceneRenderer, area: ScreenRectangle, mouseX: Int = OUTSIDE, mouseY: Int = OUTSIDE): Hover? {
         if (area.width() <= 0 || area.height() <= 0) return null
         val screenWidth = SCREEN_WIDTH
         val screenHeight = (SCREEN_WIDTH / ASPECT).roundToInt()
@@ -112,12 +112,11 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
         val view = table.view(MouseModeConfig(), aspect = screenWidth.toDouble() / screenHeight)
         context.enableScissor(shown.left(), shown.top(), shown.right(), shown.bottom())
         scenes.render(context, view.scene, view.shot, shown)
-        val matrices = context.pose()
-        matrices.pushPose()
-        matrices.translate(shown.left().toFloat(), shown.top().toFloat(), 0f)
-        matrices.scale(scale, scale, 1f)
+        context.pushPose()
+        context.translate(shown.left().toFloat(), shown.top().toFloat())
+        context.scale(scale, scale)
         val parts = renderInterface(context, view, screenWidth, screenHeight)
-        matrices.popPose()
+        context.popPose()
         context.disableScissor()
         return parts.map { (part, place) ->
             val left = shown.left() + (place.left() * scale).roundToInt()
@@ -138,7 +137,7 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param height 範圍的高度。
      * @return 各部分的範圍，蓋在上面的排在前面。
      */
-    private fun renderInterface(context: GuiGraphics, view: MouseModeDemoTable.View, width: Int, height: Int): List<Pair<Part, ScreenRectangle>> {
+    private fun renderInterface(context: GuiCanvas, view: MouseModeDemoTable.View, width: Int, height: Int): List<Pair<Part, ScreenRectangle>> {
         val hand = MouseModeHandArea.of(view.hand, width, height)
         val layout = MouseModeHudLayout(width, height, MouseModeHudLayoutConfig())
         val actions = hud.mouseModeActions(scenario, layout, hand)
@@ -222,7 +221,7 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param height 範圍的高度。
      * @return 提示的範圍。看不到那張牌時為 null。
      */
-    private fun renderDiscard(context: GuiGraphics, view: MouseModeDemoTable.View, width: Int, height: Int): ScreenRectangle? {
+    private fun renderDiscard(context: GuiCanvas, view: MouseModeDemoTable.View, width: Int, height: Int): ScreenRectangle? {
         val tile = view.scene.tiles.lastOrNull { it.region == GuideSceneRegion.RIVER } ?: return null
         val (right, up) = view.shot.screenPosition(tile.x, tile.y, tile.z, width.toDouble() / height) ?: return null
         return hud.renderMouseModePopup(
@@ -240,7 +239,7 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param width 範圍的寬度。
      * @param height 範圍的高度。
      */
-    private fun renderDice(context: GuiGraphics, width: Int, height: Int) {
+    private fun renderDice(context: GuiCanvas, width: Int, height: Int) {
         val diceWidth = DiceRollPanel.width(MouseModeDemoRound.DICE_POINTS.size).roundToInt()
         val diceHeight = DiceRollPanel.PANEL_HEIGHT.roundToInt()
         MouseModeDicePopupRenderer.draw(
@@ -259,7 +258,7 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param top 上界。
      * @param height 高度。
      */
-    private fun renderDisabledButton(context: GuiGraphics, right: Int, top: Int, height: Int) {
+    private fun renderDisabledButton(context: GuiCanvas, right: Int, top: Int, height: Int) {
         val label = Component.translatable(MinecraftMouseModeKeys.CONFIRM_SELECTION)
         val width = MouseModeActionBar.buttonWidth(Minecraft.getInstance().font, label)
         val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(right - width, top, width, height).build()

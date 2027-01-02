@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -33,11 +34,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
-import net.minecraft.client.gui.GuiGraphics
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
@@ -286,7 +286,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @param delta 幀內插值。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         advancePlayback()
         val now = measuringTimeNow()
@@ -478,7 +478,7 @@ internal class HistoryReplayScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderScene(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int) {
+    private fun renderScene(context: GuiCanvas, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int) {
         val bounds = layout.scene
         context.fillBackground(InterfaceBackground.REPLAY_SCENE, bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
         val state = replay?.state
@@ -661,7 +661,7 @@ internal class HistoryReplayScreen(
      *
      * @param context 繪製上下文。
      */
-    private fun renderSelectorLabels(context: GuiGraphics) {
+    private fun renderSelectorLabels(context: GuiCanvas) {
         listOf(MinecraftHistoryScreenKeys.REPLAY_VIEW to layout.viewSelector, MinecraftHistoryScreenKeys.REPLAY_HAND to layout.handSelector).forEach { (key, bounds) ->
             val label = Component.translatable(key)
             val y = bounds.y + (bounds.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
@@ -674,7 +674,7 @@ internal class HistoryReplayScreen(
      *
      * @param context 繪製上下文。
      */
-    private fun renderSpeedLabel(context: GuiGraphics) {
+    private fun renderSpeedLabel(context: GuiCanvas) {
         val speed = layout.speedSelector()
         val speedLabel = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED)
         context.drawString(font, speedLabel, speed.x - LABEL_GAP - font.width(speedLabel), speed.y + (speed.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(MUTED_COLOR))
@@ -690,7 +690,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標指著進度條時那一步的說明。沒有時為 null。
      */
-    private fun renderProgress(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<HistoryReplayTransactionList.Row>, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderProgress(context: GuiCanvas, replay: HistoryBrowseReplayState?, rows: List<HistoryReplayTransactionList.Row>, mouseX: Int, mouseY: Int): List<Component>? {
         val bounds = layout.progress
         val trackTop = bounds.y + (bounds.height - TRACK_HEIGHT) / 2
         context.fill(bounds.x, trackTop, bounds.right, trackTop + TRACK_HEIGHT, faded(TRACK_COLOR))
@@ -727,7 +727,7 @@ internal class HistoryReplayScreen(
      * @param context 繪製上下文。
      * @param replay 目前回放。
      */
-    private fun renderCounter(context: GuiGraphics, replay: HistoryBrowseReplayState?) {
+    private fun renderCounter(context: GuiCanvas, replay: HistoryBrowseReplayState?) {
         val stepCount = replay?.stepCount ?: return
         val text = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_COUNTER, replay.step, stepCount - 1)
         val right = layout.speedSelector().x - LABEL_GAP * 2 - font.width(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED))
@@ -742,7 +742,7 @@ internal class HistoryReplayScreen(
      * @param context 繪製上下文。
      * @param replay 目前回放。
      */
-    private fun renderRoundNumber(context: GuiGraphics, replay: HistoryBrowseReplayState?) {
+    private fun renderRoundNumber(context: GuiCanvas, replay: HistoryBrowseReplayState?) {
         val bounds = HistoryPageFrame(windowWidth = width, windowHeight = height).footerSlot(1)
         HistoryPaging.renderRange(
             context = context,
@@ -927,18 +927,18 @@ internal class HistoryReplayScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.TURN
             return true
         }
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat == null && zoom > 1f && isOverScene(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && tableScene.viewSeat == null && zoom > 1f && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.PAN
             return true
         }
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button)
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        if (button != 0) return super.mouseButtonPressed(mouseX, mouseY, button)
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         if (settlementCard.mouseClicked(mouseX, mouseY)) return true
         val replay = session.controller.state.value.replay ?: return false
         val progress = layout.progress
@@ -986,7 +986,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標指著的內容提示。沒有時為 null。
      */
-    private fun renderSettlement(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderSettlement(context: GuiCanvas, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
         val available = settlementCard.available(replay)
@@ -1081,7 +1081,7 @@ internal class HistoryReplayScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (settlementCard.mouseDragged(mouseY)) return true
         val replay = session.controller.state.value.replay
         when {
@@ -1100,7 +1100,7 @@ internal class HistoryReplayScreen(
                 panY += deltaY.toFloat()
                 clampPan()
             }
-            else -> return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+            else -> return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         }
         return true
     }
@@ -1113,11 +1113,11 @@ internal class HistoryReplayScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (settlementCard.mouseReleased()) return true
         val handled = drag != null
         drag = null
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /**
@@ -1156,23 +1156,23 @@ internal class HistoryReplayScreen(
      * @param modifiers 修飾鍵。
      * @return 是否處理。
      */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
         when (keyCode) {
-            GLFW.GLFW_KEY_SPACE -> togglePlay()
-            GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_END -> {
+            InputConstants.KEY_SPACE -> togglePlay()
+            InputConstants.KEY_LEFT, InputConstants.KEY_RIGHT, InputConstants.KEY_HOME, InputConstants.KEY_END -> {
                 // 換步時讓全螢幕的控制區短暫出現，看得到進度。
                 lastActivity = measuringTimeNow()
                 when (keyCode) {
-                    GLFW.GLFW_KEY_LEFT -> previous()
-                    GLFW.GLFW_KEY_RIGHT -> next()
-                    GLFW.GLFW_KEY_HOME -> first()
+                    InputConstants.KEY_LEFT -> previous()
+                    InputConstants.KEY_RIGHT -> next()
+                    InputConstants.KEY_HOME -> first()
                     else -> last()
                 }
             }
-            GLFW.GLFW_KEY_F -> toggleFullscreen()
-            GLFW.GLFW_KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyPressed(keyCode, scanCode, modifiers)
-            else -> return super.keyPressed(keyCode, scanCode, modifiers)
+            InputConstants.KEY_F -> toggleFullscreen()
+            InputConstants.KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
+            else -> return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
         }
         return true
     }

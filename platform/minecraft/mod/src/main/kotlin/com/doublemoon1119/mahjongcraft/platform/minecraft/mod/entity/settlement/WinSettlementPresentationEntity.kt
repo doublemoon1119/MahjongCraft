@@ -7,6 +7,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRevealTimeline
@@ -376,21 +380,21 @@ class WinSettlementPresentationEntity(
      *
      * @param nbt 儲存此實體資料的 NBT 複合標籤。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(START_GAME_TIME, nbt.getLong(NBT_KEY_START_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
-        entityData.set(OUTCOME_ID, nbt.getString(NBT_KEY_OUTCOME_ID))
-        entityData.set(TEMPLATE_KEY, nbt.getString(NBT_KEY_TEMPLATE_KEY))
-        entityData.set(IS_TSUMO, nbt.getBoolean(NBT_KEY_IS_TSUMO))
-        entityData.set(WIN_ACTION_LABEL_KEY, nbt.getString(NBT_KEY_WIN_ACTION_LABEL_KEY))
-        entityData.set(WINNERS, nbt.getString(NBT_KEY_WINNERS))
-        entityData.set(FIRST_WINNER_POSITION, nbt.getInt(NBT_KEY_FIRST_WINNER_POSITION))
-        entityData.set(WINNER_TOTAL, nbt.getInt(NBT_KEY_WINNER_TOTAL))
-        entityData.set(RANKINGS, nbt.getString(NBT_KEY_RANKINGS))
-        entityData.set(REVEAL_TIMING, nbt.getString(NBT_KEY_REVEAL_TIMING))
-        entityData.set(CUSTOM_SOUND_CUES, nbt.getString(NBT_KEY_CUSTOM_SOUND_CUES))
+        entityData.set(START_GAME_TIME, nbt.readLong(NBT_KEY_START_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_KEY_END_GAME_TIME))
+        entityData.set(OUTCOME_ID, nbt.readString(NBT_KEY_OUTCOME_ID))
+        entityData.set(TEMPLATE_KEY, nbt.readString(NBT_KEY_TEMPLATE_KEY))
+        entityData.set(IS_TSUMO, nbt.readBoolean(NBT_KEY_IS_TSUMO))
+        entityData.set(WIN_ACTION_LABEL_KEY, nbt.readString(NBT_KEY_WIN_ACTION_LABEL_KEY))
+        entityData.set(WINNERS, nbt.readString(NBT_KEY_WINNERS))
+        entityData.set(FIRST_WINNER_POSITION, nbt.readInt(NBT_KEY_FIRST_WINNER_POSITION))
+        entityData.set(WINNER_TOTAL, nbt.readInt(NBT_KEY_WINNER_TOTAL))
+        entityData.set(RANKINGS, nbt.readString(NBT_KEY_RANKINGS))
+        entityData.set(REVEAL_TIMING, nbt.readString(NBT_KEY_REVEAL_TIMING))
+        entityData.set(CUSTOM_SOUND_CUES, nbt.readString(NBT_KEY_CUSTOM_SOUND_CUES))
         readAnimationQueueFromNbt(nbt)
     }
 
@@ -399,7 +403,7 @@ class WinSettlementPresentationEntity(
      *
      * @param nbt 接收此實體資料的 NBT 複合標籤。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putLong(NBT_KEY_START_GAME_TIME, startGameTime)

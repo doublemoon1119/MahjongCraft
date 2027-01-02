@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.mahjongTableFacingFromNameOrDefault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusContent
@@ -192,17 +194,17 @@ class MahjongTableStatusEntity(
         data.define(MANAGED_TABLE_ID, "")
     }
 
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        entityData.set(SEATS, nbt.getString(NBT_SEATS).ifBlank { "[]" })
-        entityData.set(DEALER_SEAT, nbt.getInt(NBT_DEALER_SEAT))
-        entityData.set(LINES, nbt.getString(NBT_LINES))
-        entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.getString(NBT_TABLE_FACING)).name)
+    override fun readSavedData(nbt: CompoundTag) {
+        entityData.set(SEATS, nbt.readString(NBT_SEATS).ifBlank { "[]" })
+        entityData.set(DEALER_SEAT, nbt.readInt(NBT_DEALER_SEAT))
+        entityData.set(LINES, nbt.readString(NBT_LINES))
+        entityData.set(TABLE_FACING, mahjongTableFacingFromNameOrDefault(nbt.readString(NBT_TABLE_FACING)).name)
         managedTableId = ManagedTableNbt.read(nbt)
         managedMatchId = ManagedMatchNbt.read(nbt)
         readAnimationQueueFromNbt(nbt)
     }
 
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_SEATS, entityData[SEATS])
         nbt.putInt(NBT_DEALER_SEAT, dealerSeat)
         nbt.putString(NBT_LINES, entityData[LINES])

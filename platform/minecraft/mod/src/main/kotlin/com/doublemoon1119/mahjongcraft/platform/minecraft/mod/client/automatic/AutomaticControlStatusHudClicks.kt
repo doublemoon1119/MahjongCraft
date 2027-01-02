@@ -1,19 +1,19 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.CommandSuggestionListState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.ChatScreenAccessor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
-import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 
 /**
@@ -70,7 +70,7 @@ class AutomaticControlStatusHudClicks(
      * @return 點到 HUD 的一列並已處理時為 true。
      */
     private fun mouseClicked(screen: Screen, mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false
         val target = target(screen, mouseX, mouseY) ?: return false
         val client = Minecraft.getInstance()
         client.soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f))
@@ -87,17 +87,17 @@ class AutomaticControlStatusHudClicks(
      * @param mouseX 滑鼠的 GUI X 座標。
      * @param mouseY 滑鼠的 GUI Y 座標。
      */
-    private fun renderHover(screen: Screen, context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun renderHover(screen: Screen, context: GuiCanvas, mouseX: Int, mouseY: Int) {
         val target = target(screen, mouseX.toDouble(), mouseY.toDouble()) ?: return
         val layout = target.layout
         val placement = target.placement
         val scale = layout.scale.toDouble()
         context.fill(
-            floor(layout.bounds.left + placement.x * scale).toInt(),
-            floor(layout.bounds.top + placement.y * scale).toInt(),
-            floor(layout.bounds.left + (placement.x + placement.width) * scale).toInt(),
-            floor(layout.bounds.top + (placement.y + layout.textHeight) * scale).toInt(),
-            HOVER_COLOR,
+            left = floor(layout.bounds.left + placement.x * scale).toInt(),
+            top = floor(layout.bounds.top + placement.y * scale).toInt(),
+            right = floor(layout.bounds.left + (placement.x + placement.width) * scale).toInt(),
+            bottom = floor(layout.bounds.top + (placement.y + layout.textHeight) * scale).toInt(),
+            color = HOVER_COLOR,
         )
         context.renderTooltip(Minecraft.getInstance().font, hint(target.row), mouseX, mouseY)
     }

@@ -30,11 +30,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
+import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 
 /**
  * 以固定內容的測試牌譜檢查牌譜畫面。
@@ -371,9 +371,9 @@ internal object AutotestReplayStep : AutotestStep {
         val straight = automation().automationReplaySeatView() ?: return check("The seat view is drawn", false)
         val screen = client.screen ?: return check("The replay screen is open", false)
         val (x, y) = automation().automationReplayScene() ?: return check("The seat view can be turned", false)
-        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT)
-        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT, SCENE_DRAG_PIXELS, 0.0)
-        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT)
+        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_RIGHT)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_RIGHT, SCENE_DRAG_PIXELS, 0.0)
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_RIGHT)
         if (!checkReplay("Dragging turns the camera and returns the hand to the table", awaitSeatView { it.turned && it.handProgress == 0.0 && it.yawDegrees != straight.yawDegrees })) return false
         shot("$name-seat-view-turned")
         if (!check("The replay is viewed from seat $seat again", automation().automationViewReplaySeat(seat = seat))) return false
@@ -477,15 +477,15 @@ internal object AutotestReplayStep : AutotestStep {
         val screen = client.screen ?: return check("The replay screen is open", false)
         // 全螢幕的範圍較寬，鏡頭可以更靠近牌桌，離開後回到原本的距離。
         val windowed = automation().automationReplaySeatView()?.distance ?: return check("The side seat view is drawn", false)
-        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        screen.keyPressed(InputConstants.KEY_F, 0, 0)
         if (!checkReplay("The camera moves closer in full screen", awaitSeatView { it.distance < windowed - SCENE_ZOOM_DISTANCE })) return false
         shot("$name-seat-view-fullscreen")
-        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        screen.keyPressed(InputConstants.KEY_F, 0, 0)
         if (!checkReplay("The camera moves back after full screen", awaitSeatView { it.distance > windowed - SCENE_ZOOM_DISTANCE })) return false
         val (seat, point) = listOf(3, 2, 0).firstNotNullOfOrNull { seat -> automation().automationReplayPlayerPanelPoint(seat)?.let { seat to it } }
             ?: return check("Another player's panel is on the screen", false)
-        screen.mouseClicked(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseReleased(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseClicked(point.first, point.second, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(point.first, point.second, InputConstants.MOUSE_BUTTON_LEFT)
         val viewed = automation().automationReplayViewedSeat()
         if (!check("Clicking a player's panel changes the seat", viewed == seat, "seat $viewed, expected $seat")) return false
         if (!checkSmallScenePanels(name)) return false
@@ -510,8 +510,8 @@ internal object AutotestReplayStep : AutotestStep {
         }
         val screen = client.screen ?: return@withSmallInterface check("The small replay screen is open", false)
         val point = automation().automationReplayPlayerPanelPoint(0) ?: return@withSmallInterface check("The panel of seat 0 is on the small screen", false)
-        screen.mouseClicked(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseReleased(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseClicked(point.first, point.second, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(point.first, point.second, InputConstants.MOUSE_BUTTON_LEFT)
         val viewed = automation().automationReplayViewedSeat()
         check("Clicking a small panel changes the seat", viewed == 0, "seat $viewed")
     }
@@ -598,21 +598,21 @@ internal object AutotestReplayStep : AutotestStep {
          */
         fun dragAcross(name: String, rebuild: () -> Unit): Boolean {
             val (pressX, pressY) = automation().automationReplayProgressPoint(start) ?: return check("The replay progress bar is shown before $name", false)
-            screen.mouseClicked(pressX, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            screen.mouseClicked(pressX, pressY, InputConstants.MOUSE_BUTTON_LEFT)
             val pressed = automation().automationSnapshot()?.replayStep == start
             rebuild()
             val (dragX, dragY) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown after $name", false)
-            screen.mouseDragged(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT, dragX - pressX, dragY - pressY)
+            screen.mouseDragged(dragX, dragY, InputConstants.MOUSE_BUTTON_LEFT, dragX - pressX, dragY - pressY)
             val step = automation().automationSnapshot()?.replayStep
-            screen.mouseReleased(dragX, dragY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            screen.mouseReleased(dragX, dragY, InputConstants.MOUSE_BUTTON_LEFT)
             return check("A progress drag ends when $name", pressed && step == start, "step $step, ${describe()}")
         }
-        if (!dragAcross("full screen is toggled") { screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0) }) return false
-        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!dragAcross("full screen is toggled") { screen.keyPressed(InputConstants.KEY_F, 0, 0) }) return false
+        screen.keyPressed(InputConstants.KEY_F, 0, 0)
         if (!dragAcross("the window is resized") { screen.resize(client, screen.width, screen.height) }) return false
         val (x, y) = automation().automationReplayProgressPoint(last) ?: return check("The replay progress bar is shown again", false)
-        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseReleased(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x, y, InputConstants.MOUSE_BUTTON_LEFT)
         if (!check("A new press on the progress bar moves the replay", automation().automationSnapshot()?.replayStep == last, describe())) return false
         return checkSceneDragEndsOnRebuild(screen, start)
     }
@@ -637,21 +637,21 @@ internal object AutotestReplayStep : AutotestStep {
          */
         fun rotateAcross(name: String, rebuild: () -> Unit): Boolean {
             val (pressX, pressY, before) = automation().automationReplayScene() ?: return check("The replay scene can be rotated before $name", false)
-            screen.mouseClicked(pressX, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            screen.mouseClicked(pressX, pressY, InputConstants.MOUSE_BUTTON_LEFT)
             rebuild()
-            screen.mouseDragged(pressX + SCENE_DRAG_PIXELS, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+            screen.mouseDragged(pressX + SCENE_DRAG_PIXELS, pressY, InputConstants.MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
             val after = automation().automationReplayScene()?.third
-            screen.mouseReleased(pressX + SCENE_DRAG_PIXELS, pressY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+            screen.mouseReleased(pressX + SCENE_DRAG_PIXELS, pressY, InputConstants.MOUSE_BUTTON_LEFT)
             return check("A scene rotation ends when $name", after == before, "yaw $before -> $after")
         }
-        if (!rotateAcross("full screen is toggled") { screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0) }) return false
-        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!rotateAcross("full screen is toggled") { screen.keyPressed(InputConstants.KEY_F, 0, 0) }) return false
+        screen.keyPressed(InputConstants.KEY_F, 0, 0)
         if (!rotateAcross("the window is resized") { screen.resize(client, screen.width, screen.height) }) return false
         val (x, y, before) = automation().automationReplayScene() ?: return check("The replay scene can be rotated again", false)
-        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
+        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_LEFT, SCENE_DRAG_PIXELS, 0.0)
         val after = automation().automationReplayScene()?.third
-        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, InputConstants.MOUSE_BUTTON_LEFT)
         return check("A new press on the scene rotates it", after != null && after != before, "yaw $before -> $after")
     }
 
@@ -676,18 +676,18 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private fun AutotestContext.checkRoundStateScrollbar(screen: Screen): Boolean {
         val (x, y, before) = automation().automationRoundStateScrollbar() ?: return check("The round state content can be scrolled", false, describe())
-        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseClicked(x, y, InputConstants.MOUSE_BUTTON_LEFT)
         val pressed = automation().automationRoundStateScrollbar()?.third
         screen.resize(client, screen.width, screen.height)
-        screen.mouseDragged(x, y + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
+        screen.mouseDragged(x, y + SCROLLBAR_DRAG_PIXELS, InputConstants.MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
         val dragged = automation().automationRoundStateScrollbar()?.third
-        screen.mouseReleased(x, y + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x, y + SCROLLBAR_DRAG_PIXELS, InputConstants.MOUSE_BUTTON_LEFT)
         if (!check("A scrollbar drag ends when the round state screen is resized", dragged == pressed, "scroll $before, pressed $pressed, dragged $dragged")) return false
         val (againX, againY, start) = automation().automationRoundStateScrollbar() ?: return check("The round state content can be scrolled again", false)
-        screen.mouseClicked(againX, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseDragged(againX, againY + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
+        screen.mouseClicked(againX, againY, InputConstants.MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(againX, againY + SCROLLBAR_DRAG_PIXELS, InputConstants.MOUSE_BUTTON_LEFT, 0.0, SCROLLBAR_DRAG_PIXELS)
         val scrolled = automation().automationRoundStateScrollbar()?.third
-        screen.mouseReleased(againX, againY + SCROLLBAR_DRAG_PIXELS, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(againX, againY + SCROLLBAR_DRAG_PIXELS, InputConstants.MOUSE_BUTTON_LEFT)
         return check("A new press on the round state scrollbar scrolls it", scrolled != null && scrolled > start, "scroll $start -> $scrolled")
     }
 

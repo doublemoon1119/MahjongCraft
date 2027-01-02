@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withModelView
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 
@@ -39,22 +39,22 @@ internal object WorldPanelDeferral {
      * 畫一個面板：世界繪製期間記下目前的座標轉換，等世界畫完再畫。其他時候立刻畫。
      *
      * @param matrices 面板位置的座標轉換。
-     * @param consumers 立刻畫時使用的繪製緩衝來源。
+     * @param canvas 繪製環境。
      * @param panel 以指定的座標轉換與繪製緩衝畫出整個面板。
      */
-    fun draw(matrices: PoseStack, consumers: MultiBufferSource, panel: (PoseStack, MultiBufferSource) -> Unit) {
+    fun draw(matrices: PoseStack, canvas: WorldCanvas, panel: (PoseStack, WorldCanvas) -> Unit) {
         if (ShaderShadowPass.active()) return
         val entry = matrices.last()
-        val (position, normal) = cameraSpaceTransform(RenderSystem.getModelViewMatrix(), entry.pose(), entry.normal())
+        val (position, normal) = cameraSpaceTransform(ViewMatrices.modelView(), entry.pose(), entry.normal())
         val queued = queue.submit(distanceSquared(position)) {
             val stack = PoseStack()
             stack.last().pose().set(position)
             stack.last().normal().set(normal)
-            val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+            val immediate = BatchedWorldCanvas.shared()
             panel(stack, immediate)
-            immediate.endBatch()
+            immediate.flush()
         }
-        if (!queued) panel(matrices, consumers)
+        if (!queued) panel(matrices, canvas)
     }
 
     /**
@@ -63,24 +63,24 @@ internal object WorldPanelDeferral {
      * 與面板不同，畫的時候還原當時的模型檢視矩陣，明暗才會與不透明時相同。光影的陰影那一輪不畫。
      *
      * @param matrices 人物位置的座標轉換。
-     * @param consumers 立刻畫時使用的繪製緩衝來源。
+     * @param canvas 繪製環境。
      * @param figure 以指定的座標轉換與繪製緩衝畫出人物。
      */
-    fun drawFigure(matrices: PoseStack, consumers: MultiBufferSource, figure: (PoseStack, MultiBufferSource) -> Unit) {
+    fun drawFigure(matrices: PoseStack, canvas: WorldCanvas, figure: (PoseStack, WorldCanvas) -> Unit) {
         if (ShaderShadowPass.active()) return
-        val modelView = Matrix4f(RenderSystem.getModelViewMatrix())
+        val modelView = ViewMatrices.modelView()
         val stack = PoseStack()
         stack.last().pose().set(matrices.last().pose())
         stack.last().normal().set(matrices.last().normal())
         val (position, _) = cameraSpaceTransform(modelView, matrices.last().pose(), matrices.last().normal())
         val queued = queue.submit(distanceSquared(position)) {
             withModelView(modelView) {
-                val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+                val immediate = BatchedWorldCanvas.shared()
                 figure(stack, immediate)
-                immediate.endBatch()
+                immediate.flush()
             }
         }
-        if (!queued) figure(matrices, consumers)
+        if (!queued) figure(matrices, canvas)
     }
 
     /**
@@ -101,11 +101,11 @@ internal object WorldPanelDeferral {
      * @param distance 面板算是離鏡頭多遠，決定與其他面板的先後。
      * @param panel 以指定的座標轉換與繪製緩衝畫出整個面板。
      */
-    fun drawBeforeCamera(distance: Double, panel: (PoseStack, MultiBufferSource) -> Unit) {
+    fun drawBeforeCamera(distance: Double, panel: (PoseStack, WorldCanvas) -> Unit) {
         queue.submit(distance * distance) {
-            val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+            val immediate = BatchedWorldCanvas.shared()
             panel(PoseStack(), immediate)
-            immediate.endBatch()
+            immediate.flush()
         }
     }
 

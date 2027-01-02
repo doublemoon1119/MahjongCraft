@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
@@ -103,14 +105,14 @@ class MahjongStoolSeatEntity(
 
     override fun defineSyncedData(data: SyncedDataDefiner) = data.define(PASSENGER_BOTTOM_HEIGHT, MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT.toFloat())
 
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        if (!nbt.contains(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, Tag.TAG_FLOAT.toInt())) return
-        val height = nbt.getFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT)
+    override fun readSavedData(nbt: CompoundTag) {
+        if (!nbt.hasTag(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, Tag.TAG_FLOAT)) return
+        val height = nbt.readFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT)
         // 存檔被改壞時沿用玩家的高度。
         if (height.isFinite() && height >= 0f) passengerBottomHeight = height.toDouble()
     }
 
-    override fun addAdditionalSaveData(nbt: CompoundTag) = nbt.putFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, passengerBottomHeight.toFloat())
+    override fun writeSavedData(nbt: CompoundTag) = nbt.putFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, passengerBottomHeight.toFloat())
 
     /** 座位的查詢。 */
     companion object {

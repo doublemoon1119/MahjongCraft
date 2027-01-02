@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.automaticControlStatusHudLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.CompactDecisionHudContent
@@ -42,9 +44,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import kotlin.time.Duration.Companion.seconds
@@ -154,46 +154,42 @@ class MahjongHudPreviewRenderer(
      * @param opacity 預覽的不透明度。
      */
     internal fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         element: HudElement,
         scenario: HudPreviewScenario,
         layout: MahjongHudLayoutConfig,
         automaticControlLabels: List<Component>,
         opacity: Float,
     ) {
-        context.flush()
-        RenderSystem.enableBlend()
-        context.setColor(1f, 1f, 1f, opacity)
-        when (element) {
-            HudElement.DECISION -> renderDecisionPanel(
-                context = context,
-                prompt = scenario.prompt,
-                screenWidth = context.guiWidth(),
-                screenHeight = context.guiHeight(),
-                panelRatioY = layout.decisionPanelY,
-                opacity = opacity,
-            )
-            HudElement.COMPACT -> decisionHud.renderCompactHud(
-                context = context,
-                content = COMPACT_PREVIEW_CONTENT,
-                timerParts = PREVIEW_TIMER_PARTS,
-                ratioX = layout.compactPromptX,
-                ratioY = layout.compactPromptY,
-            )
-            HudElement.ANALYSIS -> analysisContent().let { content ->
-                decisionHud.renderAnalysisPanel(context, content, decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, layout.discardAnalysisY))
+        context.tinted(opacity) {
+            when (element) {
+                HudElement.DECISION -> renderDecisionPanel(
+                    context = context,
+                    prompt = scenario.prompt,
+                    screenWidth = context.guiWidth(),
+                    screenHeight = context.guiHeight(),
+                    panelRatioY = layout.decisionPanelY,
+                    opacity = opacity,
+                )
+                HudElement.COMPACT -> decisionHud.renderCompactHud(
+                    context = context,
+                    content = COMPACT_PREVIEW_CONTENT,
+                    timerParts = PREVIEW_TIMER_PARTS,
+                    ratioX = layout.compactPromptX,
+                    ratioY = layout.compactPromptY,
+                )
+                HudElement.ANALYSIS -> analysisContent().let { content ->
+                    decisionHud.renderAnalysisPanel(context, content, decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, layout.discardAnalysisY))
+                }
+                HudElement.AUTOMATIC_CONTROL -> automaticControlHud.renderRows(
+                    context = context,
+                    rows = automaticControlRows(automaticControlLabels),
+                    ratioX = layout.automaticControlStatusX,
+                    ratioY = layout.automaticControlStatusY,
+                )
+                else -> Unit
             }
-            HudElement.AUTOMATIC_CONTROL -> automaticControlHud.renderRows(
-                context = context,
-                rows = automaticControlRows(automaticControlLabels),
-                ratioX = layout.automaticControlStatusX,
-                ratioY = layout.automaticControlStatusY,
-            )
-            else -> Unit
         }
-        context.flush()
-        context.setColor(1f, 1f, 1f, 1f)
-        RenderSystem.disableBlend()
     }
 
     /**
@@ -209,7 +205,7 @@ class MahjongHudPreviewRenderer(
      * @param panelScale 本局資訊、各家資訊與自動操作清單的縮放，與 [size] 使用的相同。
      */
     internal fun renderMouseModeAt(
-        context: GuiGraphics,
+        context: GuiCanvas,
         element: MouseModeHudElement,
         scenario: HudPreviewScenario,
         area: ScreenRectangle,
@@ -218,49 +214,45 @@ class MahjongHudPreviewRenderer(
         actions: MouseModeActionLayout? = null,
         panelScale: MouseModePanelScale = MouseModePanelScale.FULL,
     ) {
-        context.flush()
-        RenderSystem.enableBlend()
-        context.setColor(1f, 1f, 1f, opacity)
-        when (element) {
-            MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, context.guiWidth(), context.guiHeight(), panelScale.factor)?.bounds?.let { origin ->
-                context.pose().pushPose()
-                context.pose().translate((area.left() - origin.left).toDouble(), (area.top() - origin.top).toDouble(), 0.0)
-                automaticControlHud.renderRows(
-                    context = context,
-                    rows = automaticControlRows(automaticControlLabels),
-                    ratioX = 0.0,
-                    ratioY = 0.0,
-                    maximumScale = panelScale.factor,
-                )
-                context.pose().popPose()
-            }
+        context.tinted(opacity) {
+            when (element) {
+                MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, context.guiWidth(), context.guiHeight(), panelScale.factor)?.bounds?.let { origin ->
+                    context.pushPose()
+                    context.translate((area.left() - origin.left).toFloat(), (area.top() - origin.top).toFloat())
+                    automaticControlHud.renderRows(
+                        context = context,
+                        rows = automaticControlRows(automaticControlLabels),
+                        ratioX = 0.0,
+                        ratioY = 0.0,
+                        maximumScale = panelScale.factor,
+                    )
+                    context.popPose()
+                }
 
-            MouseModeHudElement.ACTIONS -> renderMouseModeActions(context, scenario.prompt, area, actions, opacity)
+                MouseModeHudElement.ACTIONS -> renderMouseModeActions(context, scenario.prompt, area, actions, opacity)
 
-            MouseModeHudElement.COUNTDOWN -> MouseModeActionBar.drawCountdown(context = context, parts = PREVIEW_TIMER_PARTS, area = area)
+                MouseModeHudElement.COUNTDOWN -> MouseModeActionBar.drawCountdown(context = context, parts = PREVIEW_TIMER_PARTS, area = area)
 
-            MouseModeHudElement.HAND_ANALYSIS -> analysisContent().let { content ->
-                val panel = decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY = 0.0)
-                decisionHud.renderAnalysisPanel(context, content, panel.copy(fixedLeft = area.left(), fixedTop = area.top()))
-            }
+                MouseModeHudElement.HAND_ANALYSIS -> analysisContent().let { content ->
+                    val panel = decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY = 0.0)
+                    decisionHud.renderAnalysisPanel(context, content, panel.copy(fixedLeft = area.left(), fixedTop = area.top()))
+                }
 
-            MouseModeHudElement.SETTINGS_BUTTON -> MouseModeSettingsPanel.drawButton(context, area, opacity)
+                MouseModeHudElement.SETTINGS_BUTTON -> MouseModeSettingsPanel.drawButton(context, area, opacity)
 
-            else -> {
-                context.pose().pushPose()
-                context.pose().scale(panelScale.factor, panelScale.factor, 1f)
-                mouseModeInfo.renderPreview(
-                    context = context,
-                    element = element,
-                    area = panelScale.inside(area),
-                    screen = panelScale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight())),
-                )
-                context.pose().popPose()
+                else -> {
+                    context.pushPose()
+                    context.scale(panelScale.factor, panelScale.factor)
+                    mouseModeInfo.renderPreview(
+                        context = context,
+                        element = element,
+                        area = panelScale.inside(area),
+                        screen = panelScale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight())),
+                    )
+                    context.popPose()
+                }
             }
         }
-        context.flush()
-        context.setColor(1f, 1f, 1f, 1f)
-        RenderSystem.disableBlend()
     }
 
     /**
@@ -272,7 +264,7 @@ class MahjongHudPreviewRenderer(
      * @param tileTop 牌的垂直位置，提示顯示在上方。
      * @return 提示的範圍。
      */
-    internal fun renderMouseModePopup(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle = mouseModePopups.renderPreview(context, assetKey, centerX, tileTop)
+    internal fun renderMouseModePopup(context: GuiCanvas, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle = mouseModePopups.renderPreview(context, assetKey, centerX, tileTop)
 
     /**
      * 範例情境的操作按鈕與倒數在對局中會放在哪裡。
@@ -301,7 +293,7 @@ class MahjongHudPreviewRenderer(
      * @param opacity 預覽的不透明度。
      */
     private fun renderMouseModeActions(
-        context: GuiGraphics,
+        context: GuiCanvas,
         prompt: PlayerDecisionPromptDto,
         area: ScreenRectangle,
         actions: MouseModeActionLayout?,
@@ -315,11 +307,10 @@ class MahjongHudPreviewRenderer(
         /** 上一顆按鈕左邊的範圍。 */
         fun beside(width: Int): ScreenRectangle = ScreenRectangle(right - width, area.top(), width, area.height()).also { right = it.left() - MouseModeHudLayout.GAP }
 
-        /** 以預覽不透明度畫出一顆按鈕，並恢復後續內容使用的著色。 */
+        /** 以預覽不透明度畫出一顆按鈕。 */
         fun renderButton(place: ScreenRectangle, content: () -> Unit) {
             val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(place.left(), place.top(), place.width(), place.height()).build().apply { drawsDarkPlate = true }
             MouseModeActionBar.renderButton(context, button, opacity, NO_POINTER, NO_POINTER, 0f) { content() }
-            context.setColor(1f, 1f, 1f, opacity)
         }
         val skip = actions?.skip ?: beside(MouseModeActionBar.buttonWidth(font, skipLabel))
         renderButton(skip) { MouseModeActionBar.drawLabel(context, skipLabel, skip.left() + skip.width() / 2, skip.top(), active = true) }
@@ -348,12 +339,12 @@ class MahjongHudPreviewRenderer(
      * @param top 範圍上界。
      * @param width 範圍寬度。
      */
-    internal fun renderDecisionPanelAt(context: GuiGraphics, prompt: PlayerDecisionPromptDto, left: Int, top: Int, width: Int) {
+    internal fun renderDecisionPanelAt(context: GuiCanvas, prompt: PlayerDecisionPromptDto, left: Int, top: Int, width: Int) {
         val layout = decisionLayout(prompt, width, MEASURE_HEIGHT, panelRatioY = 0.0)
-        context.pose().pushPose()
-        context.pose().translate(left.toDouble(), (top - layout.groupTop).toDouble(), 0.0)
+        context.pushPose()
+        context.translate(left.toFloat(), (top - layout.groupTop).toFloat())
         renderDecisionPanel(context, prompt, width, MEASURE_HEIGHT, panelRatioY = 0.0, opacity = 1f)
-        context.pose().popPose()
+        context.popPose()
     }
 
     /**
@@ -367,7 +358,7 @@ class MahjongHudPreviewRenderer(
      * @param top 上界。
      */
     internal fun renderAt(
-        context: GuiGraphics,
+        context: GuiCanvas,
         element: HudElement,
         scenario: HudPreviewScenario,
         automaticControlLabels: List<Component>,
@@ -375,10 +366,10 @@ class MahjongHudPreviewRenderer(
         top: Int,
     ) {
         val origin = originAtStart(element, scenario, automaticControlLabels, context.guiWidth(), context.guiHeight()) ?: return
-        context.pose().pushPose()
-        context.pose().translate((left - origin.first).toDouble(), (top - origin.second).toDouble(), 0.0)
+        context.pushPose()
+        context.translate((left - origin.first).toFloat(), (top - origin.second).toFloat())
         render(context, element, scenario, START_LAYOUT, automaticControlLabels, opacity = 1f)
-        context.pose().popPose()
+        context.popPose()
     }
 
     /**
@@ -418,7 +409,7 @@ class MahjongHudPreviewRenderer(
      * @param opacity 預覽不透明度。
      */
     private fun renderDecisionPanel(
-        context: GuiGraphics,
+        context: GuiCanvas,
         prompt: PlayerDecisionPromptDto,
         screenWidth: Int,
         screenHeight: Int,
@@ -432,13 +423,11 @@ class MahjongHudPreviewRenderer(
         val scroll = layout.maximumScroll
         val placements = layout.cardPlacements(scroll)
 
-        /** 以預覽不透明度繪製按鈕，並恢復後續內容使用的著色。 */
+        /** 以預覽不透明度繪製按鈕。 */
         fun renderButton(label: Component, bounds: DecisionBounds) {
             val button = RestartableMarqueeButtonWidget.builder(label) {}.dimensions(bounds.x, bounds.y, bounds.width, bounds.height).build()
             button.setAlpha(opacity)
             button.render(context, NO_POINTER, NO_POINTER, 0f)
-            context.flush()
-            context.setColor(1f, 1f, 1f, opacity)
         }
         context.drawDecisionPanel(
             renderer = renderer,

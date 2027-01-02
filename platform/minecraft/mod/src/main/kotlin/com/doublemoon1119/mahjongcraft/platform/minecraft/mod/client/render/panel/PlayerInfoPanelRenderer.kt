@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ScoreChangeColors
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -21,8 +22,6 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -51,10 +50,6 @@ class PlayerInfoPanelRenderer(
     private val textRenderer
         get() = Minecraft.getInstance().font
 
-    /** 畫指示器圖示的物品 renderer，與桌上點棒共用同一個物品外觀。 */
-    private val itemRenderer
-        get() = Minecraft.getInstance().itemRenderer
-
     /** 改以畫面邊緣的資訊代替這種面板的牌桌。沒有時為 null。 */
     var replacedTable: () -> Uuid? = { null }
 
@@ -75,13 +70,13 @@ class PlayerInfoPanelRenderer(
      *
      * @param content 要顯示的公開玩家資訊。
      * @param matrices 目前模型矩陣，原點在桌子中心。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param shownSeat 依座位 index 判斷是否繪製該座位的面板。例如教學畫面的示意場景不畫鏡頭所在座位、會擋住視線的那一面。
      */
     fun render(
         content: PlayerInfoPanelContent,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         shownSeat: (Int) -> Boolean = { true },
     ) {
         if (!isEnabled) return
@@ -126,7 +121,7 @@ class PlayerInfoPanelRenderer(
                 shownChanges = shownChange,
                 width = width,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
                 names = names,
                 readiness = content.readiness[player.seatIndex].orEmpty(),
                 historyMatchId = content.historyMatchId,
@@ -143,7 +138,7 @@ class PlayerInfoPanelRenderer(
      * @param shownChanges 正在顯示的分數增減，依原因各一項。
      * @param width 所有玩家共用的面板寬度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供面板與文字頂點緩衝。
+     * @param canvas 繪製環境。
      * @param names 同一次繪製已解析的本地名稱。
      * @param readiness 關於聽的牌的各列。
      * @param historyMatchId 牌譜的場次。不是牌譜時為 null。
@@ -154,7 +149,7 @@ class PlayerInfoPanelRenderer(
         shownChanges: List<ScoreChangeLine>,
         width: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         names: Map<Uuid, String>,
         readiness: List<HandReadinessRow>,
         historyMatchId: Uuid?,
@@ -172,7 +167,7 @@ class PlayerInfoPanelRenderer(
             color = BACKGROUND,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         val top = -height / 2f + PANEL_PADDING
         portraits.render(
@@ -184,7 +179,7 @@ class PlayerInfoPanelRenderer(
             alpha = 1f,
             z = TEXT_Z,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
             historyMatchId = historyMatchId,
         )
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
@@ -193,18 +188,18 @@ class PlayerInfoPanelRenderer(
             if (isDealer) textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
         val fitted = fitClientText(displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt(), textRenderer::width)
-        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, matrices, consumers)
+        WorldPanelRenderer.drawText(Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, matrices, canvas)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
-            WorldPanelRenderer.drawText(textRenderer, Component.literal(PlayerInfoStyle.DEALER_MARK), right - textRenderer.width(PlayerInfoStyle.DEALER_MARK), nameY, PlayerInfoStyle.DEALER_COLOR, TEXT_Z, matrices, consumers)
+            WorldPanelRenderer.drawText(Component.literal(PlayerInfoStyle.DEALER_MARK), right - textRenderer.width(PlayerInfoStyle.DEALER_MARK), nameY, PlayerInfoStyle.DEALER_COLOR, TEXT_Z, matrices, canvas)
             right -= textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP
         }
         val wind = windText(player.seatWind)
-        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, PlayerInfoStyle.WIND_COLOR, TEXT_Z, matrices, consumers)
+        WorldPanelRenderer.drawText(wind, right - textRenderer.width(wind), nameY, PlayerInfoStyle.WIND_COLOR, TEXT_Z, matrices, canvas)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
         val scoreX = left + (width - textRenderer.width(score)) / 2f
-        WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, PlayerInfoStyle.SCORE_COLOR, TEXT_Z, matrices, consumers)
+        WorldPanelRenderer.drawText(score, scoreX, scoreY, PlayerInfoStyle.SCORE_COLOR, TEXT_Z, matrices, canvas)
         var rowY = scoreY + SCORE_ROW_HEIGHT
         val changeColumns = scoreChangeColumns(shownChanges)
         val changeLeft = left + (width - changeColumns.width) / 2f
@@ -212,33 +207,31 @@ class PlayerInfoPanelRenderer(
             val (label, labelArgb) = line.label
             val labelColor = OPAQUE or WorldPanelBreakdownStyle.dim(labelArgb and 0xFFFFFF)
             val labelX = changeLeft + changeColumns.labelLeft
-            WorldPanelRenderer.drawText(textRenderer, SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, matrices, consumers)
-            WorldPanelRenderer.drawText(textRenderer, label, labelX, rowY, labelColor, TEXT_Z, matrices, consumers)
+            WorldPanelRenderer.drawText(SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, matrices, canvas)
+            WorldPanelRenderer.drawText(label, labelX, rowY, labelColor, TEXT_Z, matrices, canvas)
             val amount = line.amountText()
             val amountX = changeLeft + changeColumns.width - textRenderer.width(amount)
             val leader = Component.literal(
                 WorldPanelBreakdownStyle.leader(textRenderer, amountX - labelX - textRenderer.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2),
             )
             WorldPanelRenderer.drawText(
-                renderer = textRenderer,
                 text = leader,
                 x = amountX - WorldPanelBreakdownStyle.LEADER_GAP - textRenderer.width(leader),
                 y = rowY,
                 color = OPAQUE or WorldPanelBreakdownStyle.LEADER_RGB,
                 z = TEXT_Z,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
             val amountColor = if (line.delta > 0) ScoreChangeColors.GAIN else ScoreChangeColors.LOSS
             WorldPanelRenderer.drawText(
-                renderer = textRenderer,
                 text = amount,
                 x = amountX,
                 y = rowY,
                 color = amountColor,
                 z = TEXT_Z,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
             rowY += SCORE_CHANGE_ROW_HEIGHT
         }
@@ -247,24 +240,23 @@ class PlayerInfoPanelRenderer(
             val rowLeft = left + (width - row.width()) / 2f
             val centerY = rowY + row.height() / 2f
             val textY = if (row.tileRange == null) rowY else WorldPanelRenderer.textTopCenteredOn(centerY)
-            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, matrices, consumers) }
+            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, matrices, canvas) }
             WorldPanelRenderer.drawText(
-                renderer = textRenderer,
                 text = text,
                 x = rowLeft + row.iconWidth(),
                 y = textY,
                 color = color,
                 z = TEXT_Z,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
             row.tileRange?.let { range ->
-                renderTileRange(range, rowLeft + row.iconWidth() + textRenderer.width(text) + ICON_GAP, centerY, color, matrices, consumers)
+                renderTileRange(range, rowLeft + row.iconWidth() + textRenderer.width(text) + ICON_GAP, centerY, color, matrices, canvas)
             }
             rowY += row.height()
         }
         readiness.forEach { row ->
-            renderReadiness(row, left + (width - widthOf(row)) / 2f, rowY, matrices, consumers)
+            renderReadiness(row, left + (width - widthOf(row)) / 2f, rowY, matrices, canvas)
             rowY += heightOf(row)
         }
     }
@@ -276,20 +268,20 @@ class PlayerInfoPanelRenderer(
      * @param left 左緣。
      * @param top 上緣。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderReadiness(row: HandReadinessRow, left: Float, top: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderReadiness(row: HandReadinessRow, left: Float, top: Float, matrices: PoseStack, canvas: WorldCanvas) {
         when (row) {
-            is HandReadinessRow.Status -> WorldPanelRenderer.drawText(textRenderer, row.text, left, top, row.color, TEXT_Z, matrices, consumers)
+            is HandReadinessRow.Status -> WorldPanelRenderer.drawText(row.text, left, top, row.color, TEXT_Z, matrices, canvas)
             is HandReadinessRow.Waits -> row.tiles.forEachIndexed { index, wait ->
                 val centerX = left + index * (RANGE_TILE_WIDTH + WAIT_GAP) + RANGE_TILE_WIDTH / 2f
                 tileFaces.renderWorldPanel(
                     assetKey = wait.assetKey, centerX = centerX, centerY = top + PORTRAIT_SIZE / 2f, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
-                    alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+                    alpha = 1f, z = TEXT_Z, matrices = matrices, canvas = canvas,
                 )
                 wait.count?.let { count ->
                     val textLeft = centerX - textRenderer.width(count) / 2f
-                    WorldPanelRenderer.drawText(textRenderer, Component.literal(count), textLeft, top + PORTRAIT_SIZE + RANGE_ROW_PADDING, wait.color, TEXT_Z, matrices, consumers)
+                    WorldPanelRenderer.drawText(Component.literal(count), textLeft, top + PORTRAIT_SIZE + RANGE_ROW_PADDING, wait.color, TEXT_Z, matrices, canvas)
                 }
             }
         }
@@ -321,19 +313,19 @@ class PlayerInfoPanelRenderer(
      * @param centerY 牌面與波浪圖的垂直中心。
      * @param color 波浪圖的 ARGB 顏色，與同列文字相同。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderTileRange(range: TileFaceRange, left: Float, centerY: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderTileRange(range: TileFaceRange, left: Float, centerY: Float, color: Int, matrices: PoseStack, canvas: WorldCanvas) {
         tileFaces.renderWorldPanel(
             assetKey = range.firstAssetKey, centerX = left + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
-            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, canvas = canvas,
         )
         val separatorLeft = left + RANGE_TILE_WIDTH + ICON_GAP
-        TileFaceRangeSeparator.renderWorldPanel(separatorLeft, centerY, color, 1f, TEXT_Z, matrices, consumers)
+        TileFaceRangeSeparator.renderWorldPanel(separatorLeft, centerY, color, 1f, TEXT_Z, matrices, canvas)
         val lastLeft = separatorLeft + TileFaceRangeSeparator.WIDTH + ICON_GAP
         tileFaces.renderWorldPanel(
             assetKey = range.lastAssetKey, centerX = lastLeft + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
-            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, canvas = canvas,
         )
     }
 
@@ -352,12 +344,12 @@ class PlayerInfoPanelRenderer(
      *
      * 面板座標往右、往下為正，朝向觀看者的是負 Z；物品模型往右、往上、朝向觀看者為正，所以繞 X 軸轉半圈對應過去。
      */
-    private fun renderIcon(icon: ItemStack, x: Float, y: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderIcon(icon: ItemStack, x: Float, y: Float, matrices: PoseStack, canvas: WorldCanvas) {
         matrices.pushPose()
         // 整個圖示留在面板背景前面，不穿進背景。
         matrices.translate(x + ICON_SIZE / 2f, y + ICON_SIZE / 2f - ICON_TEXT_BASELINE_OFFSET, TEXT_Z - ICON_SIZE / 2f)
         matrices.scale(ICON_SIZE, -ICON_SIZE, -ICON_SIZE)
-        itemRenderer.renderStatic(icon, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, matrices, consumers, null, 0)
+        canvas.item(icon, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, matrices, null, 0)
         matrices.popPose()
     }
 

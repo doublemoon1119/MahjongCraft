@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 
@@ -54,9 +57,9 @@ internal fun MahjongTableControllerState.readTableState(
     }
     restore(
         tableId = table.storedTableId,
-        presentationBusyUntilGameTime = table.getLong(NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME),
-        continuingWinPresentationBusyUntilGameTime = table.getLong(NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME),
-        presentedMatchId = table.getString(NBT_KEY_PRESENTED_MATCH_ID)
+        presentationBusyUntilGameTime = table.readLong(NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME),
+        continuingWinPresentationBusyUntilGameTime = table.readLong(NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME),
+        presentedMatchId = table.readString(NBT_KEY_PRESENTED_MATCH_ID)
             .takeIf(String::isNotBlank)
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) },
     )
@@ -110,7 +113,7 @@ private fun builtInTableMigrations(): ConsecutiveMigrations<CompoundTag> = Conse
  */
 private fun readTable(stored: Tag, migrations: ConsecutiveMigrations<CompoundTag>): CompoundTag {
     require(stored is CompoundTag) { "Mahjong table data is not a compound" }
-    require(stored.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) { "Mahjong table data has no version" }
+    require(stored.hasTag(NBT_KEY_VERSION, Tag.TAG_INT)) { "Mahjong table data has no version" }
     val table = migrations.migrateNbt(stored, NBT_KEY_VERSION)
     requireNotNull(table.storedTableId) { "Mahjong table data has no valid table ID" }
     return table
@@ -118,7 +121,7 @@ private fun readTable(stored: Tag, migrations: ConsecutiveMigrations<CompoundTag
 
 /** 桌子資料中的桌子 ID。缺失或無效時為 null。 */
 private val CompoundTag.storedTableId
-    get() = getString(NBT_KEY_TABLE_ID).takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
+    get() = readString(NBT_KEY_TABLE_ID).takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
 
 /**
  * 讀不懂的桌子資料。

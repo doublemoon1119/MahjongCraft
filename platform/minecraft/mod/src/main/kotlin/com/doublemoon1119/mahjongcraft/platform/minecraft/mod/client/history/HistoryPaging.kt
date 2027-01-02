@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
@@ -63,17 +63,17 @@ internal object HistoryPaging {
      * @param primary 第一行，例如「第 21–40 筆」。
      * @param secondary 第二行，例如「共 57 筆」。沒有時為 null。
      */
-    fun renderRange(context: GuiGraphics, textRenderer: Font, bounds: HistoryScreenLayout.Bounds, primary: Component, secondary: Component?) {
+    fun renderRange(context: GuiCanvas, textRenderer: Font, bounds: HistoryScreenLayout.Bounds, primary: Component, secondary: Component?) {
         val lines = listOfNotNull(primary to PRIMARY_COLOR, secondary?.let { it to SECONDARY_COLOR })
         val top = bounds.y + (bounds.height - (lines.size - 1) * LINE_STEP - textRenderer.lineHeight) / 2 + 1
         context.enableScissor(bounds.x, bounds.y, bounds.right, bounds.bottom)
         lines.forEachIndexed { index, (line, color) ->
             val scale = (bounds.width.toFloat() / textRenderer.width(line).coerceAtLeast(1)).coerceAtMost(1f)
-            context.pose().pushPose()
-            context.pose().translate((bounds.x + bounds.width / 2).toDouble(), (top + index * LINE_STEP).toDouble(), 0.0)
-            context.pose().scale(scale, scale, 1f)
+            context.pushPose()
+            context.translate((bounds.x + bounds.width / 2).toFloat(), (top + index * LINE_STEP).toFloat())
+            context.scale(scale, scale)
             context.drawCenteredString(textRenderer, line, 0, 0, color)
-            context.pose().popPose()
+            context.popPose()
         }
         context.disableScissor()
     }

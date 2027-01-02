@@ -3,12 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
 import kotlin.uuid.toKotlinUuid
 
@@ -31,15 +30,14 @@ class AutomaticControlStatusHudRenderer(
      *
      * @param context 本次 GUI 繪製環境。
      */
-    fun render(context: GuiGraphics) {
+    fun render(context: GuiCanvas) {
         val panel = currentPanel(context.guiWidth(), context.guiHeight()) ?: return
         val opacity = (Minecraft.getInstance().screen as? TableOperationScreen)?.automaticControlOpacity ?: 1f
         if (opacity < 1f) {
-            context.setColor(1f, 1f, 1f, opacity)
-            RenderSystem.enableBlend()
+            context.tinted(opacity) { renderRows(context, panel.rows, panel.layout) }
+        } else {
+            renderRows(context, panel.rows, panel.layout)
         }
-        renderRows(context, panel.rows, panel.layout)
-        if (opacity < 1f) context.setColor(1f, 1f, 1f, 1f)
     }
 
     /**
@@ -91,7 +89,7 @@ class AutomaticControlStatusHudRenderer(
      * @param maximumScale 最多放到多大，1 為原本的大小。
      */
     internal fun renderRows(
-        context: GuiGraphics,
+        context: GuiCanvas,
         rows: List<AutomaticControlStatusRow>,
         ratioX: Double,
         ratioY: Double,
@@ -147,42 +145,42 @@ class AutomaticControlStatusHudRenderer(
      * @param rows 依顯示順序排列的控制項狀態。
      * @param layout 這些狀態列的佈局。
      */
-    private fun renderRows(context: GuiGraphics, rows: List<AutomaticControlStatusRow>, layout: AutomaticControlStatusHudLayout) {
+    private fun renderRows(context: GuiCanvas, rows: List<AutomaticControlStatusRow>, layout: AutomaticControlStatusHudLayout) {
         val renderer = Minecraft.getInstance().font
         val dotWidth = AutomaticControlStatusHudText.dotWidth(renderer)
-        context.pose().pushPose()
-        context.pose().translate(layout.bounds.left.toDouble(), layout.bounds.top.toDouble(), 0.0)
-        context.pose().scale(layout.scale, layout.scale, 1f)
+        context.pushPose()
+        context.translate(layout.bounds.left.toFloat(), layout.bounds.top.toFloat())
+        context.scale(layout.scale, layout.scale)
         context.fillBackground(InterfaceBackground.HUD_AUTOMATIC, 0, 0, layout.rawWidth, layout.rawHeight, BACKGROUND_COLOR)
         layout.placements.forEach { placement ->
             val index = placement.rowIndex
             if (index == null) {
                 context.drawString(
-                    renderer,
-                    AutomaticControlStatusHudText.summaryText(layout.hiddenCount),
-                    placement.x,
-                    placement.y,
-                    SUMMARY_COLOR,
+                    font = renderer,
+                    text = AutomaticControlStatusHudText.summaryText(layout.hiddenCount),
+                    x = placement.x,
+                    y = placement.y,
+                    color = SUMMARY_COLOR,
                 )
             } else {
                 val row = rows[index]
                 context.drawString(
-                    renderer,
-                    if (row.enabled) AutomaticControlStatusHudText.ENABLED_DOT else AutomaticControlStatusHudText.DISABLED_DOT,
-                    placement.x,
-                    placement.y,
-                    if (row.enabled) ENABLED_COLOR else DISABLED_COLOR,
+                    font = renderer,
+                    text = if (row.enabled) AutomaticControlStatusHudText.ENABLED_DOT else AutomaticControlStatusHudText.DISABLED_DOT,
+                    x = placement.x,
+                    y = placement.y,
+                    color = if (row.enabled) ENABLED_COLOR else DISABLED_COLOR,
                 )
                 context.drawString(
-                    renderer,
-                    row.label,
-                    placement.x + dotWidth + AutomaticControlStatusHudText.DOT_LABEL_GAP,
-                    placement.y,
-                    if (row.enabled) ENABLED_COLOR else DISABLED_COLOR,
+                    font = renderer,
+                    text = row.label,
+                    x = placement.x + dotWidth + AutomaticControlStatusHudText.DOT_LABEL_GAP,
+                    y = placement.y,
+                    color = if (row.enabled) ENABLED_COLOR else DISABLED_COLOR,
                 )
             }
         }
-        context.pose().popPose()
+        context.popPose()
     }
 
     private companion object {

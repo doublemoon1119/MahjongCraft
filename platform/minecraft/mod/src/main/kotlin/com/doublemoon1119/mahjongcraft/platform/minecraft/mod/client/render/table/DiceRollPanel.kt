@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
@@ -7,9 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.ItemRenderer
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -108,48 +106,44 @@ internal object DiceRollPanel {
     /**
      * 依點數數量等距排列結果骰子。
      *
-     * @param itemRenderer 原版的物品繪製器，讓結果與桌面骰子使用相同的模型及材質。
      * @param points 依骰子順序排列的點數。
      * @param scale 結果動畫目前的縮放。
      * @param matrices 目前繪製矩陣。
-     * @param consumers 頂點消費者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     fun renderDice(
-        itemRenderer: ItemRenderer,
         points: List<Int>,
         scale: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         val groupWidth = (points.size - 1) * DICE_CENTER_GAP
         points.forEachIndexed { index, pointValue ->
             val centerX = -groupWidth / 2f + index * DICE_CENTER_GAP
-            renderDie(itemRenderer, MahjongDicePoint.fromValueOrDefault(pointValue), centerX, DICE_CENTER_Y, scale, matrices, consumers, light)
+            renderDie(MahjongDicePoint.fromValueOrDefault(pointValue), centerX, DICE_CENTER_Y, scale, matrices, canvas, light)
         }
     }
 
     /**
      * 重用骰子 item model，將指定點數由朝上姿態轉成朝向目前觀看者。
      *
-     * @param itemRenderer 原版的物品繪製器。
      * @param point 骰子朝上的點數與姿態。
      * @param centerX 骰子中心的水平位置。
      * @param centerY 骰子中心的垂直位置。
      * @param scale 結果動畫目前的縮放。
      * @param matrices 目前繪製矩陣。
-     * @param consumers 頂點消費者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     private fun renderDie(
-        itemRenderer: ItemRenderer,
         point: MahjongDicePoint,
         centerX: Float,
         centerY: Float,
         scale: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         matrices.pushPose()
@@ -159,16 +153,7 @@ internal object DiceRollPanel {
         matrices.mulPose(Axis.XP.rotationDegrees(point.xRotationDegrees))
         matrices.mulPose(Axis.YP.rotationDegrees(point.yRotationDegrees))
         matrices.translate(0.0, DICE_MODEL_CENTER_OFFSET_Y, 0.0)
-        itemRenderer.renderStatic(
-            DICE_STACK,
-            ItemDisplayContext.HEAD,
-            light,
-            OverlayTexture.NO_OVERLAY,
-            matrices,
-            consumers,
-            null,
-            point.value,
-        )
+        canvas.item(DICE_STACK, ItemDisplayContext.HEAD, light, matrices, level = null, seed = point.value)
         matrices.popPose()
     }
 

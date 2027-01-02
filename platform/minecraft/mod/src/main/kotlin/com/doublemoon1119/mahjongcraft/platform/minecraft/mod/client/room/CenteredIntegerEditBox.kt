@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEditBox
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.EditBox
 import net.minecraft.network.chat.Component
 
 /**
@@ -22,12 +22,12 @@ internal class CenteredIntegerEditBox(
     width: Int,
     height: Int,
     narration: Component,
-) : EditBox(fieldTextRenderer, x, y, width, height, narration) {
+) : CanvasEditBox(fieldTextRenderer, x, y, width, height, narration) {
     init {
         setBordered(false)
     }
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderWidget(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val originalX = x
         val originalY = y
         val originalWidth = width

@@ -1,15 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 
 /**
@@ -21,7 +19,7 @@ import net.minecraft.world.item.ItemDisplayContext
 class TablePropTileEntityRenderer(
     context: EntityRendererProvider.Context,
     private val tileFaceRenderer: MahjongTileFaceRenderer,
-) : EntityRenderer<TablePropTileEntity>(context) {
+) : CanvasEntityRenderer<TablePropTileEntity>(context) {
     /**
      * 將公開副本平放在平台分配的位置，沿用規則指定的整套牌組外觀。
      *
@@ -29,15 +27,15 @@ class TablePropTileEntityRenderer(
      * @param yaw 原生插值朝向。
      * @param tickDelta 本幀 tick 進度。
      * @param matrices 模型矩陣。
-     * @param vertexConsumers 頂點緩衝來源。
+     * @param canvas 繪製環境。
      * @param light 世界光照。
      */
-    override fun render(
+    override fun draw(
         entity: TablePropTileEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (entity.isInvisible) return
@@ -52,20 +50,11 @@ class TablePropTileEntityRenderer(
             assetKey = entity.assetKey,
             mode = ItemDisplayContext.HEAD,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
             overlay = OverlayTexture.NO_OVERLAY,
         )
-        tileFaceRenderer.renderModelLabels(entity.assetKey, matrices, vertexConsumers, light)
+        tileFaceRenderer.renderModelLabels(entity.assetKey, matrices, canvas, light)
         matrices.popPose()
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
     }
-
-    /**
-     * 材質由牌面模型自行選取，不使用單一實體貼圖。
-     *
-     * @param entity 要繪製的展示實體。
-     * @return 牌面模型使用的方塊材質圖集。
-     */
-    override fun getTextureLocation(entity: TablePropTileEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 }

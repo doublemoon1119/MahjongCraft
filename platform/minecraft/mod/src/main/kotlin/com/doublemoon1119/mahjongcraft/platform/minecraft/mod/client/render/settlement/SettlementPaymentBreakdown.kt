@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
@@ -11,8 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import kotlin.math.floor
@@ -257,14 +256,14 @@ internal object SettlementPaymentBreakdown {
      * @param rightX 總變化欄右界。
      * @param alpha 不透明度。
      * @param matrices 目前的模型矩陣，原點在名稱那一行。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun drawTotalDelta(font: Font, delta: Long, rightX: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    fun drawTotalDelta(font: Font, delta: Long, rightX: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         matrices.pushPose()
         matrices.translate(rightX, -(DELTA_SCALE - 1f) * WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f, 0f)
         matrices.scale(DELTA_SCALE, DELTA_SCALE, 1f)
         val text = Component.literal(signedScoreText(delta)).withStyle(ChatFormatting.BOLD)
-        drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta.sign), alpha), matrices, consumers)
+        drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta.sign), alpha), matrices, canvas)
         matrices.popPose()
     }
 
@@ -277,7 +276,7 @@ internal object SettlementPaymentBreakdown {
      * @param columns 明細的水平位置。
      * @param alpha 不透明度。
      * @param matrices 目前的模型矩陣，原點在明細區開頭的名稱。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
     fun drawLines(
         font: Font,
@@ -286,21 +285,21 @@ internal object SettlementPaymentBreakdown {
         columns: Columns,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (alpha <= 0f) return
         lines.forEachIndexed { index, line ->
             val y = FIRST_LINE_Y + index * LINE_HEIGHT
             val color = WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.dim(line.argb and 0xFFFFFF), alpha)
-            drawLeft(font, BULLET, nameLeftX, y, color, matrices, consumers)
+            drawLeft(font, BULLET, nameLeftX, y, color, matrices, canvas)
             val label = fittedLabel(font, line, columns)
-            drawLeft(font, label, columns.labelLeftX, y, color, matrices, consumers)
+            drawLeft(font, label, columns.labelLeftX, y, color, matrices, canvas)
             val amount = Component.literal(signedScoreText(line.amount.toLong()))
             val amountLeftX = columns.amountRightX - font.width(amount)
             val leaderWidth = amountLeftX - columns.labelLeftX - font.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2
             val leader = Component.literal(WorldPanelBreakdownStyle.leader(font = font, width = leaderWidth))
-            drawRight(font, leader, amountLeftX - WorldPanelBreakdownStyle.LEADER_GAP, y, WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.LEADER_RGB, alpha), matrices, consumers)
-            drawRight(font, amount, columns.amountRightX, y, WorldPanelRenderer.withAlpha(deltaColor(line.amount), alpha), matrices, consumers)
+            drawRight(font, leader, amountLeftX - WorldPanelBreakdownStyle.LEADER_GAP, y, WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.LEADER_RGB, alpha), matrices, canvas)
+            drawRight(font, amount, columns.amountRightX, y, WorldPanelRenderer.withAlpha(deltaColor(line.amount), alpha), matrices, canvas)
         }
     }
 
@@ -316,11 +315,11 @@ internal object SettlementPaymentBreakdown {
         else -> 0xC8C8C8
     }
 
-    private fun drawLeft(font: Font, text: Component, x: Float, y: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
-        font.drawInBatch(text, x, y, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+    private fun drawLeft(font: Font, text: Component, x: Float, y: Float, color: Int, matrices: PoseStack, canvas: WorldCanvas) {
+        canvas.text(text, x, y, color, matrices)
     }
 
-    private fun drawRight(font: Font, text: Component, rightX: Float, y: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
-        drawLeft(font, text, rightX - font.width(text), y, color, matrices, consumers)
+    private fun drawRight(font: Font, text: Component, rightX: Float, y: Float, color: Int, matrices: PoseStack, canvas: WorldCanvas) {
+        drawLeft(font, text, rightX - font.width(text), y, color, matrices, canvas)
     }
 }

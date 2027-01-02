@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewFailureLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewRetries
@@ -12,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
@@ -137,7 +137,7 @@ internal class ClientAiCharacterPreviews(
      * @param worldEntityId 目前已授權的即時參照。歷史必須為 null。
      * @return 成功繪製模型時為 true，否則由頭像備援。
      */
-    fun renderModel(snapshot: AiCharacterSnapshot?, context: GuiGraphics, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid? = null): Boolean {
+    fun renderModel(snapshot: AiCharacterSnapshot?, context: GuiCanvas, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid? = null): Boolean {
         val current = Minecraft.getInstance().level ?: return false
         if (world !== current) return false
         val character = snapshot?.definition

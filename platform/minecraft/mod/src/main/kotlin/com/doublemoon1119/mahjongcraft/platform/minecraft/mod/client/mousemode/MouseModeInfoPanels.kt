@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ScoreChangeColors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
@@ -18,9 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
@@ -148,7 +147,7 @@ class MouseModeInfoPanels(
      * @return 畫出的範圍。沒有內容時為 null。
      */
     internal fun drawRound(
-        context: GuiGraphics,
+        context: GuiCanvas,
         round: Round,
         bounds: ScreenRectangle,
         appearance: MinecraftTileSetAppearanceDefinition,
@@ -181,7 +180,7 @@ class MouseModeInfoPanels(
      * @return 畫出的資訊框。
      */
     internal fun drawPlayers(
-        context: GuiGraphics,
+        context: GuiCanvas,
         boxes: List<Box>,
         playerCount: Int,
         ownSeat: Int,
@@ -241,7 +240,7 @@ class MouseModeInfoPanels(
      * @param area 範圍，大小與 [roundSize] 相同。
      * @param appearance 翻開的牌使用的外觀。
      */
-    internal fun drawRoundAt(context: GuiGraphics, round: Round, area: ScreenRectangle, appearance: MinecraftTileSetAppearanceDefinition) {
+    internal fun drawRoundAt(context: GuiCanvas, round: Round, area: ScreenRectangle, appearance: MinecraftTileSetAppearanceDefinition) {
         context.fillBackground(InterfaceBackground.WORLD_ROUND_INFO, area.left(), area.top(), area.right(), area.bottom(), BACKGROUND)
         round.texts.forEachIndexed { index, text ->
             context.drawString(font, text, area.left() + PADDING, area.top() + PADDING + index * ROW_HEIGHT, TEXT_COLOR)
@@ -258,7 +257,6 @@ class MouseModeInfoPanels(
                 appearance = appearance,
             )
         }
-        RenderSystem.enableBlend()
     }
 
     /**
@@ -290,7 +288,7 @@ class MouseModeInfoPanels(
      * @param screen 整個畫面的範圍，輪到的那一家外面的框留在裡面。
      */
     internal fun drawBox(
-        context: GuiGraphics,
+        context: GuiCanvas,
         box: Box,
         area: ScreenRectangle,
         hasTurn: Boolean,
@@ -353,7 +351,7 @@ class MouseModeInfoPanels(
      * @param area 資訊框的範圍。靠著畫面邊緣時框留在畫面內。
      * @param screen 整個畫面的範圍。
      */
-    private fun drawTurnFrame(context: GuiGraphics, area: ScreenRectangle, screen: ScreenRectangle) {
+    private fun drawTurnFrame(context: GuiCanvas, area: ScreenRectangle, screen: ScreenRectangle) {
         val reach = TURN_FRAME_WIDTH + TURN_FRAME_GAP
         val left = (area.left() - reach).coerceAtLeast(screen.left())
         val top = (area.top() - reach).coerceAtLeast(screen.top())
@@ -375,7 +373,7 @@ class MouseModeInfoPanels(
      * @param right 右界。
      * @param drawsIcons 是否畫物品圖示。
      */
-    private fun drawRow(context: GuiGraphics, row: Row, left: Int, top: Int, right: Int, drawsIcons: Boolean) {
+    private fun drawRow(context: GuiCanvas, row: Row, left: Int, top: Int, right: Int, drawsIcons: Boolean) {
         row.waits?.let { waits ->
             drawWaits(context, waits, left, top)
             return
@@ -400,12 +398,11 @@ class MouseModeInfoPanels(
      * @param left 左界。
      * @param top 上界。
      */
-    private fun drawWaits(context: GuiGraphics, waits: HandReadinessRow.Waits, left: Int, top: Int) {
+    private fun drawWaits(context: GuiCanvas, waits: HandReadinessRow.Waits, left: Int, top: Int) {
         waits.tiles.forEachIndexed { index, wait ->
             val x = left + index * (INDICATOR_WIDTH + WAIT_GAP)
             tileFaces.renderGui(context = context, assetKey = wait.assetKey, x = x, y = top, width = INDICATOR_WIDTH, height = INDICATOR_HEIGHT)
             wait.count?.let { count ->
-                RenderSystem.enableBlend()
                 context.drawString(font, count, x + (INDICATOR_WIDTH - font.width(count) + 1) / 2, top + INDICATOR_HEIGHT + ROW_SPACING, wait.color)
             }
         }
@@ -419,11 +416,10 @@ class MouseModeInfoPanels(
      * @param left 左界。
      * @param top 上界。
      */
-    private fun drawTileRange(context: GuiGraphics, range: TileFaceRange, left: Int, top: Int) {
+    private fun drawTileRange(context: GuiCanvas, range: TileFaceRange, left: Int, top: Int) {
         tileFaces.renderGui(context = context, assetKey = range.firstAssetKey, x = left, y = top, width = TILE_WIDTH, height = TILE_HEIGHT)
         val separatorLeft = left + TILE_WIDTH + ICON_GAP
         TileFaceRangeSeparator.renderGui(context, separatorLeft, top, TileFaceRangeSeparator.WIDTH, TILE_HEIGHT, scale = 1)
-        RenderSystem.enableBlend()
         tileFaces.renderGui(
             context = context,
             assetKey = range.lastAssetKey,
@@ -442,14 +438,13 @@ class MouseModeInfoPanels(
      * @param left 左界。
      * @param top 上界。
      */
-    private fun drawIcon(context: GuiGraphics, icon: ItemStack, left: Int, top: Int) {
+    private fun drawIcon(context: GuiCanvas, icon: ItemStack, left: Int, top: Int) {
         val scale = ICON_SIZE / ITEM_SIZE
-        context.pose().pushPose()
-        context.pose().translate(left.toFloat(), top.toFloat(), 0f)
-        context.pose().scale(scale, scale, 1f)
+        context.pushPose()
+        context.translate(left.toFloat(), top.toFloat())
+        context.scale(scale, scale)
         context.renderItem(icon, 0, 0)
-        context.pose().popPose()
-        RenderSystem.enableBlend()
+        context.popPose()
     }
 
     /**

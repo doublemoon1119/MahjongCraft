@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.ComponentPath
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.narration.NarratedElementType
 import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.client.gui.navigation.FocusNavigationEvent
@@ -27,14 +27,14 @@ internal class ThemeNameWidget(
     y: Int,
     width: Int,
     height: Int,
-) : AbstractWidget(x, y, width, height, Component.empty()) {
+) : CanvasWidget(x, y, width, height, Component.empty()) {
     /** 第幾個主題與主題總數，例如「2/3」。 */
     var position: String = ""
 
     /** 名稱的跑馬燈進度。 */
     private val marquee = MarqueeState()
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderWidget(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val font = Minecraft.getInstance().font
         MarqueeText.draw(
             context = context,
@@ -51,7 +51,7 @@ internal class ThemeNameWidget(
         context.drawCenteredString(font, position, x + width / 2, y + height - font.lineHeight, ScreenRendering.MUTED_TEXT_COLOR)
     }
 
-    override fun clicked(mouseX: Double, mouseY: Double): Boolean = false
+    override fun acceptsPointer(mouseX: Double, mouseY: Double): Boolean = false
 
     override fun nextFocusPath(event: FocusNavigationEvent): ComponentPath? = null
 

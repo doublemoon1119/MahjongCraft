@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.DARK_PLATE_COLOR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.CompactDecisionHudContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionChoices
@@ -25,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
@@ -264,14 +265,14 @@ internal class MouseModeActionBar(
      * @param delta 這一幀的時間進度。
      * @param hand 移到鏡頭前面的手牌。沒有移動手牌時為 null。
      */
-    fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float, hand: MouseModeHandArea?) {
+    fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float, hand: MouseModeHandArea?) {
         val layout = arrange(context.guiWidth(), context.guiHeight(), hand)
         val shown = current
         val now = measuringTimeNow()
         shown?.all?.asReversed()?.forEachIndexed { order, button ->
             val progress = MouseModePromptAnimation.buttonProgress(now - shownAt, order)
-            context.pose().pushPose()
-            context.pose().translate((1 - progress) * MouseModePromptAnimation.SLIDE_DISTANCE, 0f, 0f)
+            context.pushPose()
+            context.translate((1 - progress) * MouseModePromptAnimation.SLIDE_DISTANCE, 0f)
             renderButton(context, button, progress, mouseX, mouseY, delta) {
                 val entry = shown.entries.getOrNull(shown.buttons.indexOf(button))
                 if (entry == null) {
@@ -280,7 +281,7 @@ internal class MouseModeActionBar(
                     drawContent(context, decisions, entry, button.x, button.y, button.active)
                 }
             }
-            context.pose().popPose()
+            context.popPose()
         }
         drawLines(context, layout, linesOf(shown?.prompt, context.guiWidth()))
         if (decisions.decisionKey != countdownDecision) {
@@ -368,7 +369,7 @@ internal class MouseModeActionBar(
      * @param layout 按鈕與倒數的位置。
      * @param lines 由上而下的每一行與顏色。
      */
-    private fun drawLines(context: GuiGraphics, layout: MouseModeActionLayout, lines: List<Pair<FormattedCharSequence, Int>>) {
+    private fun drawLines(context: GuiCanvas, layout: MouseModeActionLayout, lines: List<Pair<FormattedCharSequence, Int>>) {
         val area = textArea(context.guiWidth(), context.guiHeight(), layout, lines) ?: return
         lines.forEachIndexed { index, (text, color) -> context.drawString(font, text, area.right() - font.width(text), area.top() + index * TEXT_LINE_HEIGHT, color) }
     }
@@ -475,14 +476,10 @@ internal class MouseModeActionBar(
          * @param delta 這一幀的時間進度。
          * @param content 畫出按鈕上的內容。
          */
-        fun renderButton(context: GuiGraphics, button: Button, opacity: Float, mouseX: Int, mouseY: Int, delta: Float, content: () -> Unit) {
+        fun renderButton(context: GuiCanvas, button: Button, opacity: Float, mouseX: Int, mouseY: Int, delta: Float, content: () -> Unit) {
             button.setAlpha(opacity)
             button.render(context, mouseX, mouseY, delta)
-            context.flush()
-            context.setColor(1f, 1f, 1f, opacity)
-            content()
-            context.flush()
-            context.setColor(1f, 1f, 1f, 1f)
+            context.tinted(opacity, draw = content)
         }
 
         /**
@@ -494,13 +491,13 @@ internal class MouseModeActionBar(
          * @param top 按鈕上界。
          * @param active 按鈕是否可以按。
          */
-        fun drawLabel(context: GuiGraphics, label: Component, centerX: Int, top: Int, active: Boolean) {
+        fun drawLabel(context: GuiCanvas, label: Component, centerX: Int, top: Int, active: Boolean) {
             val font = Minecraft.getInstance().font
-            context.pose().pushPose()
-            context.pose().translate(centerX - font.width(label) * LABEL_SCALE / 2, top + (MouseModeHudLayout.ACTION_HEIGHT - TEXT_HEIGHT * LABEL_SCALE) / 2, 0f)
-            context.pose().scale(LABEL_SCALE, LABEL_SCALE, 1f)
+            context.pushPose()
+            context.translate(centerX - font.width(label) * LABEL_SCALE / 2, top + (MouseModeHudLayout.ACTION_HEIGHT - TEXT_HEIGHT * LABEL_SCALE) / 2)
+            context.scale(LABEL_SCALE, LABEL_SCALE)
             context.drawString(font, label, 0, 0, if (active) LABEL_COLOR else DISABLED_LABEL_COLOR)
-            context.pose().popPose()
+            context.popPose()
         }
 
         /**
@@ -513,7 +510,7 @@ internal class MouseModeActionBar(
          * @param top 按鈕上界。
          * @param active 按鈕是否可以按。
          */
-        fun drawContent(context: GuiGraphics, decisions: PlayerDecisionHudController, entry: DecisionEntry, left: Int, top: Int, active: Boolean) {
+        fun drawContent(context: GuiCanvas, decisions: PlayerDecisionHudController, entry: DecisionEntry, left: Int, top: Int, active: Boolean) {
             val font = Minecraft.getInstance().font
             val tilesWidth = tilesWidth(entry)
             val contentWidth = labelWidth(font, entry.label) + if (tilesWidth == 0) 0 else tilesWidth + LABEL_GAP
@@ -544,7 +541,7 @@ internal class MouseModeActionBar(
          * @param centerX 水平中心。
          * @param top 上界。
          */
-        private fun drawMarker(context: GuiGraphics, centerX: Int, top: Int) {
+        private fun drawMarker(context: GuiCanvas, centerX: Int, top: Int) {
             ClaimedTileMarker.ROW_WIDTHS.forEachIndexed { row, width ->
                 val left = centerX - width / 2
                 context.fill(left, top + row, left + width, top + row + 1, ClaimedTileMarker.COLOR)
@@ -559,7 +556,7 @@ internal class MouseModeActionBar(
          * @param area 倒數的範圍。
          * @param growth 以底框的中心再放大幾倍。
          */
-        fun drawCountdown(context: GuiGraphics, parts: List<DecisionTimerPart>, area: ScreenRectangle, growth: Float = 1f) {
+        fun drawCountdown(context: GuiCanvas, parts: List<DecisionTimerPart>, area: ScreenRectangle, growth: Float = 1f) {
             if (parts.isEmpty()) return
             val font = Minecraft.getInstance().font
             val height = area.height()
@@ -567,16 +564,16 @@ internal class MouseModeActionBar(
             val digitsHeight = DIGIT_HEIGHT * COUNTDOWN_SCALE
             val padding = (height - digitsHeight) / 2
             val width = (digitsWidth + padding * 2).roundToInt()
-            context.pose().pushPose()
-            context.pose().translate(area.left().coerceAtMost(context.guiWidth() - width) + width / 2f, area.top() + height / 2f, 0f)
-            context.pose().scale(growth, growth, 1f)
-            context.pose().translate(-width / 2f, -height / 2f, 0f)
+            context.pushPose()
+            context.translate(area.left().coerceAtMost(context.guiWidth() - width) + width / 2f, area.top() + height / 2f)
+            context.scale(growth, growth)
+            context.translate(-width / 2f, -height / 2f)
             context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, 0, 0, width, height, DARK_PLATE_COLOR)
-            context.pose().translate((width - digitsWidth) / 2, padding, 0f)
-            context.pose().scale(COUNTDOWN_SCALE, COUNTDOWN_SCALE, 1f)
+            context.translate((width - digitsWidth) / 2, padding)
+            context.scale(COUNTDOWN_SCALE, COUNTDOWN_SCALE)
             // 底框已經夠深，不加文字陰影，右側與下方才不會看起來比較窄。
             context.drawDecisionTimerParts(font, parts, x = 0, y = 0, shadow = false)
-            context.pose().popPose()
+            context.popPose()
         }
 
         /** 數字的可見高度。 */

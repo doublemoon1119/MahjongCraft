@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.version.ConnectionVersions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerLoginNetworking
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.network.ServerLoginPacketListenerImpl
 import java.util.Collections
 import java.util.WeakHashMap
@@ -31,10 +31,10 @@ import java.util.concurrent.CompletableFuture
  */
 object FabricConnectionVersionCheck {
     /** 登入查詢的頻道。 */
-    val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "version_check")
+    val channelId: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "version_check")
 
     /** 拒絕後最後一則登入查詢的頻道；用戶端不必處理它。 */
-    val farewellChannelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "version_refused")
+    val farewellChannelId: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "version_refused")
 
     /** 記錄拒絕的連線。 */
     private val logger = mahjongCraftLogger(FabricConnectionVersionCheck::class)

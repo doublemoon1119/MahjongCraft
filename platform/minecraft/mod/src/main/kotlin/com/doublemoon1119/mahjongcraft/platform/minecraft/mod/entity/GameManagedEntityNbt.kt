@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
 import net.minecraft.nbt.CompoundTag
 import kotlin.uuid.Uuid
 
@@ -16,7 +17,7 @@ object GameManagedEntityNbt {
      * @return 讀取到的牌局管理狀態。
      */
     fun read(nbt: CompoundTag): GameManagedEntityState = GameManagedEntityState(
-        managedByGame = nbt.getBoolean(NBT_KEY_MANAGED_BY_GAME),
+        managedByGame = nbt.readBoolean(NBT_KEY_MANAGED_BY_GAME),
         tableId = ManagedTableNbt.read(nbt),
         matchId = ManagedMatchNbt.read(nbt),
     )

@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
@@ -22,16 +22,16 @@ internal class RoomExcludedParticipantsButton(
     y: Int,
     private val count: () -> Int,
     open: () -> Unit,
-) : Button(x, y, 20, 20, Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_PARTICIPANTS), { open() }, DEFAULT_NARRATION) {
+) : MahjongButton(x, y, 20, 20, Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_PARTICIPANTS), { open() }, DEFAULT_NARRATION) {
     /** 原版圖示只建立一次，不在每一幀建立 ItemStack。 */
     private val icon = ItemStack(Items.BARRIER)
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderContents(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val label = Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_COUNT, count())
         tooltip = Tooltip.create(label)
         message = Component.empty()
         try {
-            if (!context.drawButtonImage(button = this, alpha = alpha)) super.renderWidget(context, mouseX, mouseY, delta)
+            if (!context.drawButtonImage(button = this, alpha = alpha)) super.renderContents(context, mouseX, mouseY, delta)
         } finally {
             message = label
         }

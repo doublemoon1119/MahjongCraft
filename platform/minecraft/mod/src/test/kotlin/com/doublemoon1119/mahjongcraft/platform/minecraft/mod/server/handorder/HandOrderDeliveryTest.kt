@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.co
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -32,7 +33,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -621,7 +621,7 @@ class HandOrderDeliveryTest {
     /** 記錄送給玩家的封包。 */
     private class RecordingTransport : PacketTransport {
         /** 依送出順序記錄的收件玩家、頻道與內容。 */
-        val sent = mutableListOf<Triple<UUID, ResourceLocation, String>>()
+        val sent = mutableListOf<Triple<UUID, Identifier, String>>()
 
         /** 下一次失敗的收件玩家與該玩家的第幾個封包（從 0 起算，含之前送出的）。 */
         private var failure: Pair<UUID, Int>? = null
@@ -644,15 +644,15 @@ class HandOrderDeliveryTest {
          * @param playerId 只取送給這位玩家的內容。null 時不限玩家。
          * @return 依送出順序的內容。
          */
-        fun <T> decoded(channelId: ResourceLocation, serializer: KSerializer<T>, playerId: Uuid?): List<T> = sent
+        fun <T> decoded(channelId: Identifier, serializer: KSerializer<T>, playerId: Uuid?): List<T> = sent
             .filter { it.second == channelId && (playerId == null || it.first == playerId.toJavaUuid()) }
             .map { Json.decodeFromString(serializer, it.third) }
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -663,7 +663,7 @@ class HandOrderDeliveryTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf) {
             val index = sent.count { it.first == player.uuid }
             if (failure == (player.uuid to index)) {
                 failure = null
@@ -673,7 +673,7 @@ class HandOrderDeliveryTest {
         }
 
         override fun registerServerReceiver(
-            channelId: ResourceLocation,
+            channelId: Identifier,
             receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit,
         ) = error("Not used in these tests")
     }

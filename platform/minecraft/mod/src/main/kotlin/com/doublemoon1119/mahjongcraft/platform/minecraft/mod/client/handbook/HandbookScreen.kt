@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.handbook.MinecraftHandbookScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -59,25 +59,25 @@ internal class HandbookScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
+        super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束清單的捲軸拖曳。 */
     override fun endPointerDrags() {
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         val layout = layout()
         ScreenRendering.title(context, font, fitClientText(font, title, layout.contentWidth), width)
@@ -85,11 +85,11 @@ internal class HandbookScreen(
         if (bar.maximumScroll > 0) VerticalScrollbar.render(context, layout.scrollbarX, bar)
         if (layout.showsOpenHint) {
             context.drawCenteredString(
-                font,
-                fitClientText(font, openHint(), layout.contentWidth),
-                width / 2,
-                layout.openHintY,
-                HINT_COLOR,
+                font = font,
+                text = fitClientText(font, openHint(), layout.contentWidth),
+                centerX = width / 2,
+                y = layout.openHintY,
+                color = HINT_COLOR,
             )
         }
         renderWidgets(context, mouseX, mouseY, delta)

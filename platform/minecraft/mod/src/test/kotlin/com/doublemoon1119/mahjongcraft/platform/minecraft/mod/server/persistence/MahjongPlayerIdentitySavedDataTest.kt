@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import java.util.UUID
@@ -37,7 +38,7 @@ class MahjongPlayerIdentitySavedDataTest {
         val playerId = UUID.randomUUID()
         val entries = MahjongPlayerIdentitySavedData.create().apply {
             remember(playerId, "PlayerOne")
-        }.writeData(CompoundTag()).getList("Entries", Tag.TAG_COMPOUND.toInt())
+        }.writeData(CompoundTag()).readList("Entries", Tag.TAG_COMPOUND)
         entries.add(CompoundTag().apply { putString("PlayerId", "invalid") })
         val nbt = CompoundTag().apply {
             putInt("Version", MahjongPlayerIdentitySavedData.CURRENT_VERSION)
@@ -54,7 +55,7 @@ class MahjongPlayerIdentitySavedDataTest {
         val playerId = UUID.fromString("0f8e9d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f")
         val entries = MahjongPlayerIdentitySavedData.create().apply {
             remember(playerId, "PlayerOne")
-        }.writeData(CompoundTag()).getList("Entries", Tag.TAG_COMPOUND.toInt())
+        }.writeData(CompoundTag()).readList("Entries", Tag.TAG_COMPOUND)
         entries.add(
             CompoundTag().apply {
                 putString("PlayerId", playerId.toString().uppercase())

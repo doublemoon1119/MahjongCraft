@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
@@ -10,15 +11,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 
 /**
  * 編輯單一多選欄位：一列一個選項，名稱靠左、按鈕外觀的勾選方塊靠右，整列都可以點。
@@ -157,12 +157,12 @@ internal class MultiChoiceScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         val index = layout.optionAt(mouseX, mouseY)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && index != null) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && index != null) {
             val checkbox = checkboxes[editor.optionIds[index]]
             if (checkbox?.active == true) {
                 minecraft?.soundManager?.let(checkbox::playDownSound)
@@ -174,15 +174,15 @@ internal class MultiChoiceScreen(
         return false
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
+        super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束選項清單的捲軸拖曳。 */
     override fun endPointerDrags() {
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     /** 放棄這次的勾選並返回房間設定頁。 */
     override fun onClose() {
@@ -191,21 +191,21 @@ internal class MultiChoiceScreen(
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val layout = layout()
         ScreenRendering.title(context, font, fitClientText(font, title, layout.contentWidth), width)
         context.drawCenteredString(
-            font,
-            fitClientText(
+            font = font,
+            text = fitClientText(
                 textRenderer = font,
                 text = Component.translatable(MinecraftRoomScreenKeys.SELECTION_LIMITS, selected.size, editor.minimumCount, editor.maximumCount),
                 maximumWidth = layout.contentWidth,
             ),
-            width / 2,
-            layout.countY,
-            COUNT_COLOR,
+            centerX = width / 2,
+            y = layout.countY,
+            color = COUNT_COLOR,
         )
         val hoveredIndex = layout.optionAt(mouseX.toDouble(), mouseY.toDouble())
         editor.optionIds.drop(scroll.index).take(layout.visibleCount).forEachIndexed { index, optionId ->
@@ -216,11 +216,11 @@ internal class MultiChoiceScreen(
             if (hovered && checkbox?.active == true) context.fill(area.left, area.top, area.right, area.bottom, HOVER_COLOR)
             if (checkbox != null) checkbox.outlined = hovered && checkbox.active
             context.drawString(
-                font,
-                fitClientText(font, editor.optionText(optionId), layout.labelWidth),
-                layout.contentLeft,
-                layout.rowTop(index) + (BUTTON_HEIGHT - VISIBLE_TEXT_HEIGHT) / 2,
-                if (checkbox?.active == true) LABEL_COLOR else DISABLED_LABEL_COLOR,
+                font = font,
+                text = fitClientText(font, editor.optionText(optionId), layout.labelWidth),
+                x = layout.contentLeft,
+                y = layout.rowTop(index) + (BUTTON_HEIGHT - VISIBLE_TEXT_HEIGHT) / 2,
+                color = if (checkbox?.active == true) LABEL_COLOR else DISABLED_LABEL_COLOR,
             )
         }
         val bar = layout.scrollbar

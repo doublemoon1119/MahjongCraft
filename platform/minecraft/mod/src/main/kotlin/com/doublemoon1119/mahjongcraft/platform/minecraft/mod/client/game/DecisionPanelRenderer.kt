@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 
@@ -174,7 +173,7 @@ internal fun decisionPanelLayout(
  * @param drawTile 在指定左上角畫出一張預覽尺寸的牌面。
  * @param renderCardButtons 在裁切區內繪製卡片按鈕的回呼。
  */
-internal fun GuiGraphics.drawDecisionPanel(
+internal fun GuiCanvas.drawDecisionPanel(
     renderer: Font,
     measured: MeasuredDecisionPanel,
     content: DecisionPanelContent,
@@ -238,7 +237,7 @@ internal fun GuiGraphics.drawDecisionPanel(
  * @param mouseY 游標垂直座標。
  * @param drawTile 在指定左上角繪製預覽牌面的回呼。
  */
-private fun GuiGraphics.drawDecisionCard(
+private fun GuiCanvas.drawDecisionCard(
     renderer: Font,
     layout: DecisionCardLayout,
     card: DecisionCard,
@@ -274,20 +273,20 @@ private fun GuiGraphics.drawDecisionCard(
     }
     lines.body.forEachIndexed { index, line ->
         drawCenteredString(
-            renderer,
-            line,
-            placement.x + placement.width / 2,
-            layout.bodyTextTop(placement, card) + index * DecisionCardLayout.TEXT_LINE_HEIGHT,
-            CARD_BODY_COLOR,
+            font = renderer,
+            text = line,
+            centerX = placement.x + placement.width / 2,
+            y = layout.bodyTextTop(placement, card) + index * DecisionCardLayout.TEXT_LINE_HEIGHT,
+            color = CARD_BODY_COLOR,
         )
     }
     lines.hint.forEachIndexed { index, line ->
         drawCenteredString(
-            renderer,
-            line,
-            placement.x + placement.width / 2,
-            layout.hintTextTop(placement, card) + index * DecisionCardLayout.TEXT_LINE_HEIGHT,
-            CARD_HINT_COLOR,
+            font = renderer,
+            text = line,
+            centerX = placement.x + placement.width / 2,
+            y = layout.hintTextTop(placement, card) + index * DecisionCardLayout.TEXT_LINE_HEIGHT,
+            color = CARD_HINT_COLOR,
         )
     }
 }
@@ -299,7 +298,7 @@ private fun GuiGraphics.drawDecisionCard(
  * @param centerX 指標中心的水平座標。
  * @param top 指標最上方的垂直座標。
  */
-private fun GuiGraphics.drawClaimedTileMarker(centerX: Int, top: Int) {
+private fun GuiCanvas.drawClaimedTileMarker(centerX: Int, top: Int) {
     ClaimedTileMarker.ROW_WIDTHS.forEachIndexed { row, width ->
         val left = centerX - width / 2
         fill(left, top + row, left + width, top + row + 1, ClaimedTileMarker.COLOR)

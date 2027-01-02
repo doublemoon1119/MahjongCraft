@@ -3,6 +3,24 @@
 This guide covers Minecraft presentation and its public integration contracts. The placement and animation
 rules come from collisions that only showed up in game, so check them even when a change looks local.
 
+## Drawing in code shared by every version
+
+Minecraft versions draw in very different ways, and newer ones collect content first and draw it later. Code in
+`platform/minecraft/mod` therefore never touches the types of one version; the `VersionSpecificDrawing` detekt rule
+rejects their imports. It uses these entry points, which the folders of the versions implement:
+
+- `GuiCanvas` draws screens, widgets and HUDs. It has no current colour; fade a part with `tinted`. Put something
+  above earlier content with `layer`, and send earlier content before swapping textures with `flush`.
+- `WorldCanvas` draws shapes, items, blocks, models and text in the world. A block passed to `geometry` may run after
+  the call returns, so compute its values beforehand. Inside it, use only the transform and buffer it receives.
+- `CanvasEntityRenderer` is the base class of entity renderers.
+- `GuiCanvas.scene` and `cameraScene` draw a 3D scene inside a screen, without and with perspective. Find out what the
+  pointer is over before drawing, with the same transform. `embedded` and `frontLit` draw single world shapes between
+  flat content.
+
+Code that only works on some versions, such as render types and off-screen images, belongs in the folder of those
+versions.
+
 ## Positions
 
 - Compute final positions in `:minecraft_common` from plain data, such as `MahjongPlayerAreaLayout` for a
@@ -709,7 +727,7 @@ sprites: `stretch` (the default), `tile` or `nine_slice`. The mod reads it itsel
 version. Without `card_hover`, `tab_hover` or `tab_selected`, the normal image is used with a light overlay. Text stays
 bright, so images should be dark.
 
-To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiGraphics.fillBackground`
+To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiCanvas.fillBackground`
 or `WorldPanelRenderer.drawPanel`. The file names are what resource packs rely on; do not rename them.
 
 ## Themes

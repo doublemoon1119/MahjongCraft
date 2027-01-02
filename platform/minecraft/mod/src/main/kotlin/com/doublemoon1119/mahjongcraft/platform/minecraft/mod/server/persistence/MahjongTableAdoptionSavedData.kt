@@ -8,6 +8,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.PresentedTableRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionRecord
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readDouble
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.stringAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -44,7 +55,7 @@ class MahjongTableAdoptionSavedData private constructor(
     companion object {
         private val logger = mahjongCraftLogger(MahjongTableAdoptionSavedData::class)
 
-        /** `DimensionDataStorage` 使用的世界存檔 key。 */
+        /** Minecraft 保存世界資料時使用的 key。 */
         const val STORAGE_KEY: String = "${MinecraftModMetadata.MOD_ID}_table_adoption"
 
         /** 目前的格式版本。 */
@@ -99,7 +110,7 @@ class MahjongTableAdoptionSavedData private constructor(
          * @return 讀得懂的紀錄。
          */
         fun decodeRecords(nbt: CompoundTag): List<TableAdoptionRecord> {
-            if (!nbt.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt()) || nbt.getInt(NBT_KEY_VERSION) != CURRENT_VERSION) {
+            if (!nbt.hasTag(NBT_KEY_VERSION, Tag.TAG_INT) || nbt.readInt(NBT_KEY_VERSION) != CURRENT_VERSION) {
                 if (nbt.contains(NBT_KEY_VERSION)) logger.warn("Ignoring Mahjong table adoption data with an unsupported format version")
                 return emptyList()
             }
@@ -110,7 +121,7 @@ class MahjongTableAdoptionSavedData private constructor(
             val seen = mutableSetOf<Uuid>()
             return buildList {
                 repeat(tables.size) { index ->
-                    val record = runCatching { decode(tables.getCompound(index)) }.getOrElse { failure ->
+                    val record = runCatching { decode(tables.compoundAt(index)) }.getOrElse { failure ->
                         logger.warn("Skipped an unreadable Mahjong table adoption record at index {}", index, failure)
                         return@repeat
                     }
@@ -160,7 +171,7 @@ class MahjongTableAdoptionSavedData private constructor(
                 ),
                 facing = MahjongTableFacing.valueOf(nbt.requireString(NBT_KEY_FACING)),
                 stamp = nbt.requireString(NBT_KEY_STAMP),
-                cohort = (0 until cohort.size).mapTo(LinkedHashSet()) { parseCanonicalUuid(cohort.getString(it)) },
+                cohort = (0 until cohort.size).mapTo(LinkedHashSet()) { parseCanonicalUuid(cohort.stringAt(it)) },
                 presented = if (nbt.contains(NBT_KEY_PRESENTED)) decodePresented(nbt.requireCompound(NBT_KEY_PRESENTED)) else null,
             )
         }
@@ -174,10 +185,10 @@ class MahjongTableAdoptionSavedData private constructor(
         }
 
         private fun decodePresented(nbt: CompoundTag): PresentedTableRecord {
-            require(nbt.contains(NBT_KEY_TABLE_STATE, Tag.TAG_BYTE_ARRAY.toInt())) { "Missing or invalid $NBT_KEY_TABLE_STATE" }
+            require(nbt.hasTag(NBT_KEY_TABLE_STATE, Tag.TAG_BYTE_ARRAY)) { "Missing or invalid $NBT_KEY_TABLE_STATE" }
             val arrangement = if (nbt.contains(NBT_KEY_ARRANGEMENT)) {
                 val list = nbt.requireList(NBT_KEY_ARRANGEMENT, Tag.TAG_COMPOUND.toInt())
-                (0 until list.size).map { decodeTile(list.getCompound(it)) }.also { tiles ->
+                (0 until list.size).map { decodeTile(list.compoundAt(it)) }.also { tiles ->
                     require(tiles.map { it.tileId }.toSet().size == tiles.size) { "Duplicate tile in $NBT_KEY_ARRANGEMENT" }
                 }
             } else {
@@ -186,7 +197,7 @@ class MahjongTableAdoptionSavedData private constructor(
             return PresentedTableRecord(
                 matchId = parseCanonicalUuid(nbt.requireString(NBT_KEY_MATCH_ID)),
                 openingGeneration = nbt.requireLong(NBT_KEY_OPENING_GENERATION),
-                tableState = nbt.getByteArray(NBT_KEY_TABLE_STATE).decodeToString(throwOnInvalidSequence = true),
+                tableState = nbt.readByteArray(NBT_KEY_TABLE_STATE).decodeToString(throwOnInvalidSequence = true),
                 arrangement = arrangement,
                 presentationKey = if (nbt.contains(NBT_KEY_PRESENTATION_KEY)) parseCanonicalUuid(nbt.requireString(NBT_KEY_PRESENTATION_KEY)) else null,
             )
@@ -207,11 +218,11 @@ class MahjongTableAdoptionSavedData private constructor(
         }
 
         private fun decodeTile(nbt: CompoundTag): ArrangedTile {
-            require(nbt.contains(NBT_KEY_X, Tag.TAG_DOUBLE.toInt()) && nbt.contains(NBT_KEY_Y, Tag.TAG_DOUBLE.toInt()) && nbt.contains(NBT_KEY_Z, Tag.TAG_DOUBLE.toInt())) {
+            require(nbt.hasTag(NBT_KEY_X, Tag.TAG_DOUBLE) && nbt.hasTag(NBT_KEY_Y, Tag.TAG_DOUBLE) && nbt.hasTag(NBT_KEY_Z, Tag.TAG_DOUBLE)) {
                 "Missing or invalid tile placement"
             }
-            require(nbt.contains(NBT_KEY_YAW, Tag.TAG_FLOAT.toInt())) { "Missing or invalid $NBT_KEY_YAW" }
-            require(listOf(nbt.getDouble(NBT_KEY_X), nbt.getDouble(NBT_KEY_Y), nbt.getDouble(NBT_KEY_Z), nbt.getFloat(NBT_KEY_YAW).toDouble()).all(Double::isFinite)) {
+            require(nbt.hasTag(NBT_KEY_YAW, Tag.TAG_FLOAT)) { "Missing or invalid $NBT_KEY_YAW" }
+            require(listOf(nbt.readDouble(NBT_KEY_X), nbt.readDouble(NBT_KEY_Y), nbt.readDouble(NBT_KEY_Z), nbt.readFloat(NBT_KEY_YAW).toDouble()).all(Double::isFinite)) {
                 "Non-finite tile placement"
             }
             return ArrangedTile(
@@ -222,30 +233,30 @@ class MahjongTableAdoptionSavedData private constructor(
                     group = if (nbt.contains(NBT_KEY_GROUP)) nbt.requireString(NBT_KEY_GROUP) else null,
                 ),
                 orderInRow = nbt.requireInt(NBT_KEY_ORDER),
-                placement = MahjongTileWallPlacement(nbt.getDouble(NBT_KEY_X), nbt.getDouble(NBT_KEY_Y), nbt.getDouble(NBT_KEY_Z), nbt.getFloat(NBT_KEY_YAW)),
+                placement = MahjongTileWallPlacement(nbt.readDouble(NBT_KEY_X), nbt.readDouble(NBT_KEY_Y), nbt.readDouble(NBT_KEY_Z), nbt.readFloat(NBT_KEY_YAW)),
                 pose = TilePose.valueOf(nbt.requireString(NBT_KEY_POSE)),
-                unsorted = nbt.getBoolean(NBT_KEY_UNSORTED),
+                unsorted = nbt.readBoolean(NBT_KEY_UNSORTED),
             )
         }
 
         private fun CompoundTag.requireString(key: String): String {
-            require(contains(key, Tag.TAG_STRING.toInt())) { "Missing or invalid $key" }
-            return getString(key)
+            require(hasTag(key, Tag.TAG_STRING)) { "Missing or invalid $key" }
+            return readString(key)
         }
 
         private fun CompoundTag.requireInt(key: String): Int {
-            require(contains(key, Tag.TAG_INT.toInt())) { "Missing or invalid $key" }
-            return getInt(key)
+            require(hasTag(key, Tag.TAG_INT)) { "Missing or invalid $key" }
+            return readInt(key)
         }
 
         private fun CompoundTag.requireLong(key: String): Long {
-            require(contains(key, Tag.TAG_LONG.toInt())) { "Missing or invalid $key" }
-            return getLong(key)
+            require(hasTag(key, Tag.TAG_LONG)) { "Missing or invalid $key" }
+            return readLong(key)
         }
 
         private fun CompoundTag.requireCompound(key: String): CompoundTag {
-            require(contains(key, Tag.TAG_COMPOUND.toInt())) { "Missing or invalid $key" }
-            return getCompound(key)
+            require(hasTag(key, Tag.TAG_COMPOUND)) { "Missing or invalid $key" }
+            return readCompound(key)
         }
 
         /**

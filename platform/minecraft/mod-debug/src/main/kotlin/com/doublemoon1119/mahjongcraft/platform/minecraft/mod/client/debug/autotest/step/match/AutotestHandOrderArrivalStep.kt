@@ -31,11 +31,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioShape
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioWait
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioFixtureHold
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.CameraType
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.phys.AABB
@@ -325,7 +325,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @param block 扣住期間執行的檢查。
      * @return [block] 的結果。換上沒有完成時為 null。
      */
-    private suspend fun <T> AutotestContext.withHeldPackets(vararg channels: ResourceLocation, beforeRelease: () -> Unit = {}, block: suspend (AutotestPacketGate) -> T): T? {
+    private suspend fun <T> AutotestContext.withHeldPackets(vararg channels: Identifier, beforeRelease: () -> Unit = {}, block: suspend (AutotestPacketGate) -> T): T? {
         val captured = waitAnchors()
         val server = checkNotNull(captured.server as? MinecraftServer) { "No integrated server" }
         val gate = AutotestPacketGate(checkNotNull(client.player).uuid, channels.toSet(), server)

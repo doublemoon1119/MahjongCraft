@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 
 /** 載入器提供的封包收送方式中，只在用戶端使用的部分。 */
 interface ClientPacketTransport {
@@ -12,7 +12,7 @@ interface ClientPacketTransport {
      * @param channelId 頻道識別碼。
      * @param buf 封包內容。
      */
-    fun sendToServer(channelId: ResourceLocation, buf: FriendlyByteBuf)
+    fun sendToServer(channelId: Identifier, buf: FriendlyByteBuf)
 
     /**
      * 登記用戶端收到這個頻道的封包時的處理。
@@ -23,5 +23,5 @@ interface ClientPacketTransport {
      * @param channelId 頻道識別碼。
      * @param receiver 收到送來封包的連線與封包內容。
      */
-    fun registerClientReceiver(channelId: ResourceLocation, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit)
+    fun registerClientReceiver(channelId: Identifier, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit)
 }

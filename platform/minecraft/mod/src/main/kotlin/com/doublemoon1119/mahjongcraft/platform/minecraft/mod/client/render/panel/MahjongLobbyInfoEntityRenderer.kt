@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -10,12 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.inventory.InventoryMenu
 
 /**
  * 將等待中遊戲渲染成面向觀看者的三行半透明提示面板。
@@ -28,19 +26,18 @@ class MahjongLobbyInfoEntityRenderer(
     context: EntityRendererProvider.Context,
     private val ruleNames: RuleModuleDisplayNameRegistry,
     private val configStore: MahjongClientConfigStore,
-) : EntityRenderer<MahjongLobbyInfoEntity>(context) {
+) : CanvasEntityRenderer<MahjongLobbyInfoEntity>(context) {
     private val textRenderer = context.font
 
-    override fun render(
+    override fun draw(
         entity: MahjongLobbyInfoEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (!configStore.current.presentationVisibility.lobbyInfoEnabled) return
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val ruleName = ruleNames.nameText(entity.ruleModuleId)
         val lines = listOf(
             Component.translatable(MinecraftRoomScreenKeys.LOBBY_WAITING) to TITLE_COLOR,
@@ -52,7 +49,7 @@ class MahjongLobbyInfoEntityRenderer(
             ) to if (entity.playerCount >= entity.maximumPlayerCount) FULL_COLOR else TEXT_COLOR,
             Component.translatable(MinecraftRoomScreenKeys.LOBBY_VIEW_DETAILS) to HINT_COLOR,
         )
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
             panelMatrices.pushPose()
             panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta)))
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
@@ -68,26 +65,22 @@ class MahjongLobbyInfoEntityRenderer(
                 color = BACKGROUND_COLOR,
                 z = 0f,
                 matrices = panelMatrices,
-                consumers = panelConsumers,
+                canvas = panelCanvas,
             )
             lines.forEachIndexed { index, (line, color) ->
                 WorldPanelRenderer.drawText(
-                    renderer = textRenderer,
                     text = line,
                     x = -textRenderer.width(line) / 2f,
                     y = -totalHeight / 2f + index * lineHeight,
                     color = color,
                     z = TEXT_Z,
                     matrices = panelMatrices,
-                    consumers = panelConsumers,
+                    canvas = panelCanvas,
                 )
             }
             panelMatrices.popPose()
         }
     }
-
-    /** 繪製不使用單一材質。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: MahjongLobbyInfoEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     private companion object {
         const val TEXT_SCALE = 0.025f

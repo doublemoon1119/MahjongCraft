@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client;
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.HudBeforeChatHook;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook;
 import net.minecraft.client.DeltaTracker;
@@ -25,7 +26,7 @@ public abstract class GuiMixin {
         DeltaTracker deltaTracker,
         CallbackInfo callbackInfo
     ) {
-        HudBeforeChatHook.fire(context);
+        HudBeforeChatHook.fire(new GuiCanvas(context));
     }
 
     /** 需要時不畫準星、快捷欄、生命、飢餓與經驗。 */

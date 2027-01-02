@@ -6,6 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.isValidTileScale
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinShowcaseSounds
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
@@ -195,17 +198,17 @@ class WinCelebrationShowcaseEntity(
      *
      * @param nbt 儲存此實體資料的 NBT 複合標籤。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(START_GAME_TIME, nbt.getLong(NBT_KEY_START_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
-        entityData.set(ANIMATION_SEED, nbt.getLong(NBT_KEY_ANIMATION_SEED))
-        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
-        entityData.set(WINNING_TILE_ASSET_KEY, nbt.getString(NBT_KEY_WINNING_TILE_ASSET_KEY))
-        entityData.set(WINNING_TILE_SNAPSHOT, nbt.getString(NBT_KEY_WINNING_TILE_SNAPSHOT))
-        entityData.set(WINGS, nbt.getString(NBT_KEY_WINGS))
-        entityData.set(EXTRA_SOUNDS, nbt.getString(NBT_KEY_EXTRA_SOUNDS))
+        entityData.set(START_GAME_TIME, nbt.readLong(NBT_KEY_START_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_KEY_END_GAME_TIME))
+        entityData.set(ANIMATION_SEED, nbt.readLong(NBT_KEY_ANIMATION_SEED))
+        entityData.set(TILE_SCALE, nbt.readFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
+        entityData.set(WINNING_TILE_ASSET_KEY, nbt.readString(NBT_KEY_WINNING_TILE_ASSET_KEY))
+        entityData.set(WINNING_TILE_SNAPSHOT, nbt.readString(NBT_KEY_WINNING_TILE_SNAPSHOT))
+        entityData.set(WINGS, nbt.readString(NBT_KEY_WINGS))
+        entityData.set(EXTRA_SOUNDS, nbt.readString(NBT_KEY_EXTRA_SOUNDS))
         readAnimationQueueFromNbt(nbt)
     }
 
@@ -214,7 +217,7 @@ class WinCelebrationShowcaseEntity(
      *
      * @param nbt 接收此實體資料的 NBT 複合標籤。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putLong(NBT_KEY_START_GAME_TIME, startGameTime)

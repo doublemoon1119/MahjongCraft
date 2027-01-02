@@ -1,19 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderToBuffer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 import net.minecraft.client.model.TridentModel
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
-import net.minecraft.client.renderer.entity.ItemRenderer
-import net.minecraft.client.renderer.texture.OverlayTexture
 import org.joml.Matrix4f
 import kotlin.math.PI
 import kotlin.math.abs
@@ -34,18 +31,18 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
      * @param elapsedTicks 從特效開始經過的 tick，可以有小數。
      * @param seed 決定三叉戟角度與閃電形狀的隨機種子。
      * @param matrices 原點在胡牌張位置的模型矩陣。
-     * @param vertexConsumers 頂點緩衝來源。
+     * @param canvas 繪製環境。
      * @param light 光照值。
      */
     fun render(
         elapsedTicks: Double,
         seed: Long,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (elapsedTicks !in 0.0..<MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS.toDouble()) return
-        renderTrident(seed, elapsedTicks, matrices, vertexConsumers, light)
+        renderTrident(seed, elapsedTicks, matrices, canvas, light)
 
         val lightningElapsed = elapsedTicks - LIGHTNING_START_TICK
         if (lightningElapsed < 0.0) return
@@ -54,30 +51,30 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
         if (envelope <= 0.0) return
 
         val rotation = seedRotation(seed) + progress * FULL_ROTATION_RADIANS
-        val entry = matrices.last()
-        val lightningBuffer = vertexConsumers.getBuffer(RenderType.lightning())
-        lightningStrike(
-            buffer = lightningBuffer,
-            positionMatrix = entry.pose(),
-            effectProgress = progress,
-            seed = seed,
-        )
-        groundDischarge(
-            buffer = lightningBuffer,
-            positionMatrix = entry.pose(),
-            effectProgress = progress,
-            seed = seed,
-            rotation = seedRotation(seed),
-        )
-        repeat(RIPPLE_COUNT) { index ->
-            ripple(
-                buffer = lightningBuffer,
-                positionMatrix = entry.pose(),
-                rotation = rotation,
+        canvas.geometry(matrices, WorldLayers.lightning) { pose, buffer ->
+            lightningStrike(
+                buffer = buffer,
+                positionMatrix = pose.pose(),
                 effectProgress = progress,
-                envelope = envelope,
-                rippleIndex = index,
+                seed = seed,
             )
+            groundDischarge(
+                buffer = buffer,
+                positionMatrix = pose.pose(),
+                effectProgress = progress,
+                seed = seed,
+                rotation = seedRotation(seed),
+            )
+            repeat(RIPPLE_COUNT) { index ->
+                ripple(
+                    buffer = buffer,
+                    positionMatrix = pose.pose(),
+                    rotation = rotation,
+                    effectProgress = progress,
+                    envelope = envelope,
+                    rippleIndex = index,
+                )
+            }
         }
     }
 
@@ -87,14 +84,14 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
      * @param seed 決定三叉戟角度的隨機種子。
      * @param elapsedTicks 從演出起始時間經過的 tick。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供三叉戟模型頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     private fun renderTrident(
         seed: Long,
         elapsedTicks: Double,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (elapsedTicks !in 0.0..<TRIDENT_SHRINK_END_TICK.toDouble()) return
@@ -125,19 +122,7 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
         matrices.mulPose(Axis.ZP.rotationDegrees(fallingTilt + wobble.toFloat()))
         matrices.scale(tridentScale, tridentScale, tridentScale)
         matrices.translate(0.0, TRIDENT_TIP_TO_MODEL_ORIGIN, 0.0)
-        val buffer = ItemRenderer.getFoilBufferDirect(
-            consumers,
-            tridentModel.renderType(TridentModel.TEXTURE),
-            false,
-            true,
-        )
-        tridentModel.renderToBuffer(
-            pose = matrices,
-            buffer = buffer,
-            light = light,
-            overlay = OverlayTexture.NO_OVERLAY,
-            color = OPAQUE_WHITE,
-        )
+        canvas.withGlint().model(tridentModel, tridentModel.renderType(TridentModel.TEXTURE), light, matrices)
         matrices.popPose()
     }
 
@@ -735,6 +720,3 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
         private const val GLOW_BLUE: Int = 62
     }
 }
-
-/** 不改變模型顏色的不透明白色 ARGB。 */
-private const val OPAQUE_WHITE: Int = -1

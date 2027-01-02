@@ -1,17 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -108,7 +108,7 @@ interface ClientEvents {
      *
      * @param listener 收到本幀繪製環境的處理。
      */
-    fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit)
+    fun onHudRenderBeforeChat(listener: (GuiCanvas) -> Unit)
 
     /**
      * 條件成立期間不畫原版的準星、快捷欄、生命、飢餓、經驗與座騎的狀態。聊天欄、玩家列表與其他模組的介面照常顯示。
@@ -129,14 +129,14 @@ interface ClientEvents {
      *
      * @param listener 收到畫面、本幀繪製環境與滑鼠的 GUI 座標。
      */
-    fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit)
+    fun onScreenRenderAfter(listener: (Screen, GuiCanvas, Int, Int) -> Unit)
 
     /**
      * 每一幀繪製除錯用線條之前，可以把線框畫進世界。
      *
      * @param listener 收到目前的座標轉換、繪製緩衝與攝影機。
      */
-    fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit)
+    fun onWorldRenderBeforeDebug(listener: (PoseStack, WorldCanvas, Camera) -> Unit)
 
     /**
      * 用戶端資源重新載入時。在資源載入流程中呼叫，不一定在用戶端主執行緒上。
@@ -144,7 +144,7 @@ interface ClientEvents {
      * @param id 這個處理的識別碼。
      * @param listener 收到重新載入後的資源管理器。
      */
-    fun onClientResourceReload(id: ResourceLocation, listener: (ResourceManager) -> Unit)
+    fun onClientResourceReload(id: Identifier, listener: (ResourceManager) -> Unit)
 
     /**
      * 登記一個自訂核心著色器。每次用戶端資源重新載入、原版重新建立著色器時都會重新建立並交給 [onLoaded]。
@@ -155,7 +155,7 @@ interface ClientEvents {
      * @param format 著色器接收的頂點格式。
      * @param onLoaded 收到建立好的著色器。
      */
-    fun onRegisterCoreShader(id: ResourceLocation, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit)
+    fun onRegisterCoreShader(id: Identifier, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit)
 
     /**
      * 登記一個按鍵綁定，讓它出現在按鍵設定中並由用戶端更新狀態。

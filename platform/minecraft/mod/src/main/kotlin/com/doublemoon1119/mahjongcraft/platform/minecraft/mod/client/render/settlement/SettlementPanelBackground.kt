@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.util.Mth
 import kotlin.math.roundToInt
 
@@ -28,7 +28,7 @@ internal object SettlementPanelBackground {
      * @param screenShare 面板固定在畫面上的程度，見 [SettlementPanelPlacement.screenShare]。
      * @param z 面板深度。
      * @param matrices 目前的座標轉換矩陣。
-     * @param consumers 接收面板頂點的繪製緩衝來源。
+     * @param canvas 繪製環境。
      * @param outlined 固定在畫面上時是否加上細框。
      */
     fun draw(
@@ -41,7 +41,7 @@ internal object SettlementPanelBackground {
         screenShare: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         outlined: Boolean = true,
     ) {
         val argb = argbAt(worldArgb, screenShare)
@@ -54,13 +54,13 @@ internal object SettlementPanelBackground {
             color = WorldPanelRenderer.withAlpha(argb, (argb ushr 24) / 255f * alpha),
             z = z,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
             opacity = alpha,
         )
         val outlineAlpha = alpha * screenShare
         if (!outlined || outlineAlpha <= 0f || InterfaceBackgroundImages.select(InterfaceBackground.SETTLEMENT) != null) return
         val outline = WorldPanelRenderer.withAlpha(OUTLINE_RGB, outlineAlpha)
-        fun edge(x1: Float, y1: Float, x2: Float, y2: Float) = WorldPanelRenderer.drawBackground(x1, y1, x2, y2, outline, z, matrices, consumers)
+        fun edge(x1: Float, y1: Float, x2: Float, y2: Float) = WorldPanelRenderer.drawBackground(x1, y1, x2, y2, outline, z, matrices, canvas)
         edge(left, top, right, top + OUTLINE_WIDTH)
         edge(left, bottom - OUTLINE_WIDTH, right, bottom)
         edge(left, top + OUTLINE_WIDTH, left + OUTLINE_WIDTH, bottom - OUTLINE_WIDTH)

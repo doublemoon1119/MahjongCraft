@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import kotlin.math.ceil
@@ -71,7 +71,7 @@ internal class StatisticsWinCards(
      * @param pointerY 游標垂直座標。游標不在內容區時為範圍外的座標。
      * @return 游標所指牌的說明。沒有指向牌時為 null。
      */
-    fun render(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int): List<Component>? {
+    fun render(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int): List<Component>? {
         renderPatterns(context, layout, offset, content, pointerX, pointerY)
         return renderWin(context, layout, offset, content, pointerX, pointerY)
     }
@@ -95,7 +95,7 @@ internal class StatisticsWinCards(
     }
 
     /** 繪製近期最大和牌：右上角的大小與得分、一列牌與和牌條目。回傳游標所指牌的說明。 */
-    private fun renderWin(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int): List<Component>? {
+    private fun renderWin(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int): List<Component>? {
         val left = layout.win.x + PlayerStatisticsLayout.CARD_PADDING
         val heading = Component.translatable(MinecraftStatisticsScreenKeys.RECENT_WIN)
         drawing.card(context, layout.win, offset)
@@ -124,7 +124,7 @@ internal class StatisticsWinCards(
     }
 
     /** 繪製和牌條目達成次數：可以展開的標題，展開後每一項名稱靠左、次數靠右。 */
-    private fun renderPatterns(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int) {
+    private fun renderPatterns(context: GuiCanvas, layout: PlayerStatisticsLayout, offset: Int, content: Content, pointerX: Int, pointerY: Int) {
         val card = layout.patterns ?: return
         val hovered = layout.patternsHeader?.contains(pointerX.toDouble(), (pointerY - offset).toDouble()) == true
         drawing.clickableCard(context, card, offset, hovered)

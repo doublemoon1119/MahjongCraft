@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmissionHistory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -125,7 +126,7 @@ class AuthoritativeStatePersistence(
             )
             state.characterDataFailure?.let { cause ->
                 logger.warn("AI character data could not be read; its original section is preserved and character changes are disabled", cause)
-                dataStatus.report(MahjongDataProblem(MahjongDataSource.AI_CHARACTERS, savedDataDisplayPath(MahjongAuthoritativeSavedData.STORAGE_KEY), classifyDataLoadFailure(cause)))
+                dataStatus.report(MahjongDataProblem(MahjongDataSource.AI_CHARACTERS, savedDataPath(MahjongAuthoritativeSavedData.STORAGE_KEY), classifyDataLoadFailure(cause)))
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -311,7 +312,7 @@ internal suspend fun attachAuthoritativeStateOrDisable(
     report(
         MahjongDataProblem(
             source = MahjongDataSource.AUTHORITATIVE_STATE,
-            file = savedDataDisplayPath(MahjongAuthoritativeSavedData.STORAGE_KEY),
+            file = savedDataPath(MahjongAuthoritativeSavedData.STORAGE_KEY),
             cause = classifyDataLoadFailure(exception),
         ),
     )

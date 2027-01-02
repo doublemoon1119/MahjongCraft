@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayerR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -13,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomExcludedParticipantRowLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.SearchableRowsScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -31,7 +31,7 @@ import kotlin.uuid.Uuid
 internal class StatisticsPlayersScreen(
     parent: Screen,
     private val controller: StatisticsPlayersController,
-    private val face: (GuiGraphics, Uuid, Int, Int, Int) -> Unit,
+    private val face: (GuiCanvas, Uuid, Int, Int, Int) -> Unit,
     private val view: (StatisticsPlayerRowDto) -> Unit,
 ) : SearchableRowsScreen<StatisticsPlayerRowDto>(
     title = Component.translatable(MinecraftStatisticsScreenKeys.SEARCH_TITLE),
@@ -89,7 +89,7 @@ internal class StatisticsPlayersScreen(
         if (controller.status != shownStatus) refreshRows()
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val textWidth = listWidth - TEXT_LEFT - ROW_BUTTON_WIDTH - ROW_BUTTON_INSET * 2
         renderRows(context, mouseX, mouseY, delta) { player, y ->
             context.fillBackground(

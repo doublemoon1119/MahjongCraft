@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -9,7 +9,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl
 /**
  * 載入器提供的封包收送方式中，伺服器與用戶端都會用到的部分。
  *
- * 每個頻道以 [ResourceLocation] 識別，封包內容是原始的 [FriendlyByteBuf]。
+ * 每個頻道以 [Identifier] 識別，封包內容是原始的 [FriendlyByteBuf]。
  */
 interface PacketTransport {
     /**
@@ -21,7 +21,7 @@ interface PacketTransport {
      * @param channelId 頻道識別碼。
      * @param direction 頻道上的封包往哪個方向送。
      */
-    fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection)
+    fun declareChannel(channelId: Identifier, direction: ChannelDirection)
 
     /**
      * 建立要從伺服器送給玩家的封包，還不送出。建立失敗時沒有送出任何東西，可以重新建立。
@@ -30,7 +30,7 @@ interface PacketTransport {
      * @param buf 封包內容。之後交給建立的封包，不再另外使用。
      * @return 建立的封包。
      */
-    fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket
+    fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket
 
     /**
      * 把以 [prepare] 建立的封包交給傳輸層送給玩家。丟錯時呼叫端不能假定封包沒有排入。
@@ -50,7 +50,7 @@ interface PacketTransport {
      * @param channelId 頻道識別碼。
      * @return 可以嘗試送出時為 true。
      */
-    fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean
+    fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean
 
     /**
      * 從伺服器送一個封包給玩家：玩家能收這個頻道時依序 [prepare] 與 [dispatch]，不能收時不送。
@@ -59,7 +59,7 @@ interface PacketTransport {
      * @param channelId 頻道識別碼。
      * @param buf 封包內容。
      */
-    fun sendToPlayer(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+    fun sendToPlayer(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf) {
         if (isAvailable(player, channelId)) dispatch(player, prepare(channelId, buf))
     }
 
@@ -73,5 +73,5 @@ interface PacketTransport {
      * @param channelId 頻道識別碼。
      * @param receiver 收到伺服器、收件的連線處理器與封包內容。
      */
-    fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit)
+    fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit)
 }

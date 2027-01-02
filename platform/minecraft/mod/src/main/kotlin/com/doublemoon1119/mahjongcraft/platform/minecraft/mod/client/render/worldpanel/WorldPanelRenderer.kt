@@ -3,14 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.draw
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
 
@@ -26,7 +24,7 @@ object WorldPanelRenderer {
      * @param color ARGB 背景顏色。
      * @param z 矩形深度。
      * @param matrices 目前的座標轉換矩陣。
-     * @param consumers 接收矩形頂點的繪製緩衝來源。
+     * @param canvas 繪製環境。
      */
     fun drawBackground(
         left: Float,
@@ -36,18 +34,19 @@ object WorldPanelRenderer {
         color: Int,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val alpha = color ushr 24 and 0xFF
-        val red = color ushr 16 and 0xFF
-        val green = color ushr 8 and 0xFF
-        val blue = color and 0xFF
-        buffer.addVertex(matrix, left, top, z).setColor(red, green, blue, alpha).finishVertex()
-        buffer.addVertex(matrix, right, top, z).setColor(red, green, blue, alpha).finishVertex()
-        buffer.addVertex(matrix, right, bottom, z).setColor(red, green, blue, alpha).finishVertex()
-        buffer.addVertex(matrix, left, bottom, z).setColor(red, green, blue, alpha).finishVertex()
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            val alpha = color ushr 24 and 0xFF
+            val red = color ushr 16 and 0xFF
+            val green = color ushr 8 and 0xFF
+            val blue = color and 0xFF
+            buffer.addVertex(matrix, left, top, z).setColor(red, green, blue, alpha).finishVertex()
+            buffer.addVertex(matrix, right, top, z).setColor(red, green, blue, alpha).finishVertex()
+            buffer.addVertex(matrix, right, bottom, z).setColor(red, green, blue, alpha).finishVertex()
+            buffer.addVertex(matrix, left, bottom, z).setColor(red, green, blue, alpha).finishVertex()
+        }
     }
 
     /**
@@ -61,7 +60,7 @@ object WorldPanelRenderer {
      * @param color 沒有底圖時的 ARGB 顏色，已包含 [opacity]。
      * @param z 面板深度。
      * @param matrices 目前的座標轉換矩陣。
-     * @param consumers 接收面板頂點的繪製緩衝來源。
+     * @param canvas 繪製環境。
      * @param opacity 面板淡入淡出的不透明度，0 到 1。只用於底圖。
      */
     internal fun drawPanel(
@@ -73,12 +72,12 @@ object WorldPanelRenderer {
         color: Int,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         opacity: Float = 1f,
     ) {
         val selected = InterfaceBackgroundImages.select(background)
         if (selected == null) {
-            drawBackground(left, top, right, bottom, color, z, matrices, consumers)
+            drawBackground(left, top, right, bottom, color, z, matrices, canvas)
         } else {
             selected.image.draw(
                 left = left,
@@ -89,7 +88,7 @@ object WorldPanelRenderer {
                 opacity = opacity,
                 writesDepth = false,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
         }
     }
@@ -99,28 +98,26 @@ object WorldPanelRenderer {
      *
      * 面板的背景不受世界的光照影響，文字也一律以原本的顏色顯示，在晚上或暗處才不會變得與背景相近。
      *
-     * @param renderer 文字繪製器。
      * @param text 要繪製的文字。
      * @param x 文字左界。
      * @param y 文字頂端。
      * @param color 文字顏色。
      * @param z 相對目前矩陣的深度偏移。
      * @param matrices 目前的座標轉換矩陣。
-     * @param consumers 接收文字頂點的繪製緩衝來源。
+     * @param canvas 繪製環境。
      */
     fun drawText(
-        renderer: Font,
         text: Component,
         x: Float,
         y: Float,
         color: Int,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         matrices.pushPose()
         matrices.translate(0.0, 0.0, z.toDouble())
-        renderer.drawInBatch(text, x, y, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+        canvas.text(text, x, y, color, matrices)
         matrices.popPose()
     }
 
@@ -130,7 +127,7 @@ object WorldPanelRenderer {
      * @param matrices 面板正面的座標轉換。
      * @return 在正面那一側時為 true。
      */
-    fun facesViewer(matrices: PoseStack): Boolean = PanelFacing.facesViewer(matrices.last().pose(), RenderSystem.getProjectionMatrix())
+    fun facesViewer(matrices: PoseStack): Boolean = PanelFacing.facesViewer(matrices.last().pose(), ViewMatrices.projection())
 
     /**
      * 不帶陰影的文字看得見的字高：英數字從頂端到基線，不含下伸部分。圖示與同列文字以這段高度互相置中。

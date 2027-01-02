@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.components.AbstractButton
@@ -27,7 +28,6 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 import kotlin.uuid.Uuid
 
 /**
@@ -136,9 +136,9 @@ internal object AutotestRoomSettingsStep : AutotestStep {
         if (!check("The rule selector is shown", selector != null)) return false
         selector?.onPress()
         val screen = checkNotNull(client.screen)
-        repeat(rules.size) { screen.keyPressed(GLFW.GLFW_KEY_UP, 0, 0) }
-        repeat(rules.indexOf(ruleModuleId)) { screen.keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0) }
-        screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        repeat(rules.size) { screen.keyPressed(InputConstants.KEY_UP, 0, 0) }
+        repeat(rules.indexOf(ruleModuleId)) { screen.keyPressed(InputConstants.KEY_DOWN, 0, 0) }
+        screen.keyPressed(InputConstants.KEY_RETURN, 0, 0)
         val nameKey = checkNotNull(names.find(ruleModuleId))
         return check("The rule switches to $ruleModuleId", waitUntil { button(nameKey) != null })
     }

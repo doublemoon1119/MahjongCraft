@@ -52,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -61,7 +62,6 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.AABB
 import java.util.Objects
@@ -855,7 +855,7 @@ internal class HistoryReplayTableScene(
     private fun playSound(sound: HistoryReplaySound) {
         if (!session.replaySounds.isOn(sound.category)) return
         if (sound.category == HistoryReplaySoundCategory.WIN_EFFECT && !session.replayVisibility.winEffect) return
-        val event = ResourceLocation.tryParse(sound.soundId)?.let(BuiltInRegistries.SOUND_EVENT::get) ?: return
+        val event = Identifier.tryParse(sound.soundId)?.let(BuiltInRegistries.SOUND_EVENT::get) ?: return
         Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(event, sound.pitch, sound.volume))
     }
 

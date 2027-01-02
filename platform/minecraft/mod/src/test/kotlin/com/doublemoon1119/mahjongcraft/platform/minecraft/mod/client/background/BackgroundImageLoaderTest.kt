@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundScaling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.testPackResources
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceMetadata
 import net.minecraft.server.packs.resources.ResourceProvider
@@ -99,5 +99,5 @@ class BackgroundImageLoaderTest {
      * @param background 介面背景。
      * @return 資源識別碼。
      */
-    private fun texture(background: InterfaceBackground): ResourceLocation = resourceId("mahjongcraft", background.texturePath)
+    private fun texture(background: InterfaceBackground): Identifier = resourceId("mahjongcraft", background.texturePath)
 }

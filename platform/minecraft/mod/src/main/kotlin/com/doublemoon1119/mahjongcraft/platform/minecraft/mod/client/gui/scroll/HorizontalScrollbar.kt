@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
-import net.minecraft.client.gui.GuiGraphics
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 
 /** 各畫面共用的水平捲軸外觀，顏色與 [VerticalScrollbar] 相同。 */
 internal object HorizontalScrollbar {
@@ -14,7 +14,7 @@ internal object HorizontalScrollbar {
      * @param height 軌道高度。
      * @param thumb 滑塊的左右邊界。
      */
-    fun render(context: GuiGraphics, left: Int, right: Int, top: Int, height: Int, thumb: HorizontalScrollThumb) {
+    fun render(context: GuiCanvas, left: Int, right: Int, top: Int, height: Int, thumb: HorizontalScrollThumb) {
         context.fill(left, top, right, top + height, VerticalScrollbar.TRACK_COLOR)
         context.fill(thumb.left, top, thumb.right, top + height, VerticalScrollbar.THUMB_COLOR)
     }

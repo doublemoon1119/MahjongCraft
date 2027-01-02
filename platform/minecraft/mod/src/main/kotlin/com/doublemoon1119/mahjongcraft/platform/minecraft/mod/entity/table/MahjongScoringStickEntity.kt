@@ -239,11 +239,11 @@ class MahjongScoringStickEntity(
 
     /**
      * 從世界存檔還原面額、管理狀態與動畫佇列，非法值使用安全預設。動畫佇列一併還原理由同
-     * [MahjongTileEntity.readAdditionalSaveData]。
+     * [MahjongTileEntity.readSavedData]。
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         val identity = TablePropIdentityNbt.read(nbt)
         tablePropPlacementId = identity?.placementId.orEmpty()
         tablePropRuleModuleId = identity?.ruleModuleId.orEmpty()
@@ -260,7 +260,7 @@ class MahjongScoringStickEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         TablePropIdentityNbt.write(nbt, tablePropPlacementId, tablePropRuleModuleId)
         MahjongScoringStickDenominationNbt.write(nbt, denomination)
         GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)

@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.components.AbstractButton
@@ -53,7 +54,6 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.uuid.Uuid
@@ -448,9 +448,9 @@ internal object AutotestTableStep : AutotestStep {
         checkNotNull(selector).onPress()
         val currentIndex = candidates.indexOfFirst { ruleNames.find(it.ruleModuleId) == currentKey }
         val screen = checkNotNull(client.screen)
-        val key = if (targetIndex > currentIndex) GLFW.GLFW_KEY_DOWN else GLFW.GLFW_KEY_UP
+        val key = if (targetIndex > currentIndex) InputConstants.KEY_DOWN else InputConstants.KEY_UP
         repeat(abs(targetIndex - currentIndex)) { screen.keyPressed(key, 0, 0) }
-        screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        screen.keyPressed(InputConstants.KEY_RETURN, 0, 0)
         val switched = waitUntil { screenButtons().any { it.message.usesKey(targetKey) } }
         if (!check("The settings page switches to a rule with a multi-choice setting", switched)) return false
 

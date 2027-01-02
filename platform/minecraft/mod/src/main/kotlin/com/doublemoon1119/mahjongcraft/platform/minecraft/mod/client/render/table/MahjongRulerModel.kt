@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -8,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setNormal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
@@ -15,15 +18,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerPost
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 
 /** 畫出一支牌尺，不需要實體，也不需要在世界中。 */
 object MahjongRulerModel {
     /** 牌尺的純白貼圖。 */
-    val TEXTURE: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "textures/entity/mahjong_ruler.png")
+    val TEXTURE: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "textures/entity/mahjong_ruler.png")
 
     /** 長邊的一端。 */
     private val X0: Float = (-MahjongRulerDimensions.LENGTH / 2.0).toFloat()
@@ -53,7 +53,7 @@ object MahjongRulerModel {
      * @param posture 擺法。
      * @param yaw 水平朝向。
      * @param matrices 目前模型矩陣，原點在牌尺底面中心。
-     * @param vertexConsumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 光照。
      */
     fun render(
@@ -61,23 +61,25 @@ object MahjongRulerModel {
         posture: MahjongRulerPosture,
         yaw: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         matrices.pushPose()
         matrices.mulPose(Axis.YP.rotationDegrees(-yaw))
         val rgb = MahjongRulerTint.rgb(color)
-        RulerCuboid(
-            top = MahjongRulerDimensions.height(posture).toFloat(),
-            halfWidth = (MahjongRulerDimensions.width(posture) / 2.0).toFloat(),
-            consumer = vertexConsumers.getBuffer(RenderType.entityTranslucentCull(TEXTURE)),
-            entry = matrices.last(),
-            red = (rgb shr RED_SHIFT) and CHANNEL_MASK,
-            green = (rgb shr GREEN_SHIFT) and CHANNEL_MASK,
-            blue = rgb and CHANNEL_MASK,
-            alpha = MahjongRulerTint.alpha(color),
-            light = light,
-        ).draw()
+        canvas.geometry(matrices, WorldLayers.entityTranslucentCull(TEXTURE)) { pose, buffer ->
+            RulerCuboid(
+                top = MahjongRulerDimensions.height(posture).toFloat(),
+                halfWidth = (MahjongRulerDimensions.width(posture) / 2.0).toFloat(),
+                consumer = buffer,
+                entry = pose,
+                red = (rgb shr RED_SHIFT) and CHANNEL_MASK,
+                green = (rgb shr GREEN_SHIFT) and CHANNEL_MASK,
+                blue = rgb and CHANNEL_MASK,
+                alpha = MahjongRulerTint.alpha(color),
+                light = light,
+            ).draw()
+        }
         matrices.popPose()
     }
 

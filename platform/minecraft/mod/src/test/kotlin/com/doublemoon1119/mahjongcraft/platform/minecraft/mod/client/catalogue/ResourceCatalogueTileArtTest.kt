@@ -5,11 +5,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileResources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.testPackResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackResources
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceManager
@@ -77,13 +77,13 @@ class ResourceCatalogueTileArtTest {
         var available = false
 
         /** 目前存在的資源 ID。 */
-        val availableIds = mutableSetOf<ResourceLocation>()
+        val availableIds = mutableSetOf<Identifier>()
 
         /** 所有被查詢的資源 ID。 */
-        val requested = mutableListOf<ResourceLocation>()
+        val requested = mutableListOf<Identifier>()
 
         /** 依 [available] 回傳空資源或空串流的測試資源。 */
-        override fun getResource(id: ResourceLocation): Optional<Resource> {
+        override fun getResource(id: Identifier): Optional<Resource> {
             requested += id
             return if (available || id in availableIds) {
                 Optional.of(Resource(testPackResources("test", Path.of(""))) { ByteArrayInputStream(ByteArray(0)) })
@@ -96,13 +96,13 @@ class ResourceCatalogueTileArtTest {
         override fun getNamespaces(): Set<String> = emptySet()
 
         /** 測試資源不列出同一 ID 的多個資源。 */
-        override fun getResourceStack(id: ResourceLocation): List<Resource> = emptyList()
+        override fun getResourceStack(id: Identifier): List<Resource> = emptyList()
 
         /** 測試資源不列出符合路徑的單一資源。 */
-        override fun listResources(startingPath: String, allowedPathPredicate: Predicate<ResourceLocation>): Map<ResourceLocation, Resource> = emptyMap()
+        override fun listResources(startingPath: String, allowedPathPredicate: Predicate<Identifier>): Map<Identifier, Resource> = emptyMap()
 
         /** 測試資源不列出符合路徑的資源集合。 */
-        override fun listResourceStacks(startingPath: String, allowedPathPredicate: Predicate<ResourceLocation>): Map<ResourceLocation, List<Resource>> = emptyMap()
+        override fun listResourceStacks(startingPath: String, allowedPathPredicate: Predicate<Identifier>): Map<Identifier, List<Resource>> = emptyMap()
 
         /** 測試資源沒有可串流的資源包。 */
         override fun listPacks(): Stream<PackResources> = Stream.empty()

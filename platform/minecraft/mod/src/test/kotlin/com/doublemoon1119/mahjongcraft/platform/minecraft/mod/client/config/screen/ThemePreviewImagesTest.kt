@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.FakeResourcePackSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.testPackResources
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
 import java.io.IOException
@@ -116,17 +116,17 @@ class ThemePreviewImagesTest {
     /** 不建立貼圖，只記錄尚未釋放的識別碼。 */
     private class FakeTextures : PreviewTextures {
         /** 已登記、尚未釋放的貼圖。 */
-        val held = mutableSetOf<ResourceLocation>()
+        val held = mutableSetOf<Identifier>()
 
         /** 讀取時視為損壞的底圖。沒有時為 null。 */
         var broken: InterfaceBackground? = null
 
-        override fun register(background: InterfaceBackground, stream: InputStream): ResourceLocation {
+        override fun register(background: InterfaceBackground, stream: InputStream): Identifier {
             if (background == broken) throw IOException("Broken image")
             return id(background).also(held::add)
         }
 
-        override fun release(texture: ResourceLocation) {
+        override fun release(texture: Identifier) {
             held -= texture
         }
 
@@ -136,6 +136,6 @@ class ThemePreviewImagesTest {
          * @param background 介面背景。
          * @return 識別碼。
          */
-        fun id(background: InterfaceBackground): ResourceLocation = resourceId("mahjongcraft", "preview/${background.fileName}")
+        fun id(background: InterfaceBackground): Identifier = resourceId("mahjongcraft", "preview/${background.fileName}")
     }
 }
